@@ -1,0 +1,8 @@
+Teo   /   Breaker
+Local TableTennis character study
+
+New head, facial features, neck, hair, athletic top and shorts. Teo shares the game's artist rig and trainer design with Mio. The open hand from the supplied model is mirrored and scaled uniformly to 107.1% on both sides. The right hand has a fitted paddle grip. The ears (scaled to 102% and fitted to his temples), arm and leg surfaces were adapted from the user-supplied model, with changes to fit the new proportions. The original model's face, hair and costume are excluded.
+
+The supplied file lists the following attribution.
+
+This work is based on "Hatsune Miku Fornite" (https://sketchfab.com/3d-models/hatsune-miku-fornite-b26cb87710ca4428aee320a5be399b44) by 雨宮レン (https://sketchfab.com/oscar3dmodel) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

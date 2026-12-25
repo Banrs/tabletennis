@@ -1,0 +1,32 @@
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/.vs/
+/.idea/
+/.vscode/
+/*.xcworkspace/
+/*.xcodeproj/
+/*.sln
+*.xcuserstate
+xcuserdata/
+.DS_Store
+*.blend[0-9]*
+__pycache__/
+*.pyc
+/.venv/
+/Dist/
+/Art/Exports/*
+!/Art/Exports/SM_Paddle.glb
+!/Art/Exports/SM_PaddleArcade.glb
+/Build/iOS/
+/Build/Mac/*.app/
+/Build/Mac/FileOpenOrder/
+/Build/Mac/*.PackageVersionCounter
+/Paddle/build/
+/Paddle/*.xcodeproj/
+# Local modelling scratch space and logs
+/Art/**/.*/
+*.log
+# Epic's template files, copied from a local Unreal install (see README)
+/Content/Characters/Mannequins/

@@ -1,0 +1,10 @@
+{
+  "fill" : { "linear-gradient" : [ "srgb:0.09000,0.27000,0.34000,1.00000", "srgb:0.02100,0.06900,0.11300,1.00000" ] },
+  "groups" : [
+    { "layers" : [ { "glass" : true, "image-name" : "ball.svg", "name" : "ball" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 }, "specular" : true, "translucency" : { "enabled" : true, "value" : 0.2 } },
+    { "layers" : [ { "glass" : true, "image-name" : "blade.svg", "name" : "blade" }, { "glass" : true, "image-name" : "handle.svg", "name" : "handle" } ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 }, "specular" : true, "translucency" : { "enabled" : true, "value" : 0.4 } }
+  ],
+  "supported-platforms" : { "squares" : [ "iOS" ] }
+}

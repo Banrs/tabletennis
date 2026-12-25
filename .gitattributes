@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.uasset binary
+*.umap binary
+*.blend binary
+*.fbx binary
+*.glb binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.wav binary
+*.mp4 binary
+*.dat binary

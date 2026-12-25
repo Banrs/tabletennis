@@ -1,0 +1,8 @@
+Mio   /   Club Blossom
+Local TableTennis character study
+
+This version adapts the user-supplied model’s face, eyes, brows, hair, neck, shoulders, forearms, hands, shorts, leg surfaces and torso panels. The artist rig follows the supplied body landmarks. Changes include the face sculpt and lashes, rebuilt ponytail and swept sculpted fringe, two newly constructed upper-arm sections, the supplied open hand mirrored at native size, a fitted paddle grip, fitted wrist knits, rebuilt lower-thigh transitions, athletic jersey with an integrated collar and crest, continuous skort with a turned waistband, trainers, colours, rigging and motion. Source outline shells and accessories are excluded.
+
+The supplied file lists the following attribution.
+
+This work is based on "Hatsune Miku Fornite" (https://sketchfab.com/3d-models/hatsune-miku-fornite-b26cb87710ca4428aee320a5be399b44) by 雨宮レン (https://sketchfab.com/oscar3dmodel) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
