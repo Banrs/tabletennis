@@ -146,6 +146,8 @@ namespace Rally
 		double SinceStrike = 100.;
 		/** Help the last strike had already spent on getting to the ball. */
 		double StrikeError = 0.;
+		/** Share of its speed the last swing had already lost when the ball came, 0 to 1. */
+		double Spent = 0.;
 		/** Device timestamp of the sample that powered the last stroke. */
 		double StrikePeakTime = 0.;
 		double Timing = 0.;

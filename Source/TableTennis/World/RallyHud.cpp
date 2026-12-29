@@ -236,6 +236,17 @@ void URallyHud::Marks(FCourtCanvas& C) const
 		C.Label(Text, X + 2.f, Y + 2.5f, Size, Fade(Navy, .75f * Shown), TEXT("BlackItalic"), .5f, 0);
 		C.Label(Text, X, Y, Size, Fade(FMath::Lerp(FLinearColor(Paper), FLinearColor(Gold), .35f + .65f * Big), Shown), TEXT("BlackItalic"), .5f, 0);
 	}
+	// A swing that was over before the ball came gives a weak shot. Say why, to whoever hit it.
+	else if (bLive && Game.Hitter == Player && Hitter.Spent > .15 && Hitter.SinceStrike < .8 &&
+		Court->Project(Player, Hitter.StrikePoint + FVector(0., 0., .22), At))
+	{
+		const float T = float(Hitter.SinceStrike);
+		const float Shown = FMath::SmoothStep(0.f, .06f, T) * (1.f - FMath::SmoothStep(.55f, .8f, T));
+		const float X = FMath::Clamp(float(At.X) * C.W, 90.f, C.W - 90.f), Y = FMath::Max(float(At.Y) * C.H - 26.f - 22.f * T, 110.f);
+		const FString Text = LOCTEXT("EarlyMark", "EARLY").ToString();
+		C.Label(Text, X + 2.f, Y + 2.5f, 17.f, Fade(Navy, .75f * Shown), TEXT("BlackItalic"), .5f, 30);
+		C.Label(Text, X, Y, 17.f, Fade(Paper, Shown), TEXT("BlackItalic"), .5f, 30);
+	}
 	if (Court->HasOutMark() && Court->Project(Player, Court->GetOutMark(), At))
 	{
 		const float T = float(Court->GetOutAge());

@@ -565,10 +565,12 @@ namespace Rally
 			Help.ContactError = ContactError(Body, Touch, SincePeak, Body.Meeting.Timing, Swing.Velocity.Size());
 			Struck = AssistShot(Struck, Dir, Help);
 			Body.StrikeError = Help.ContactError;
+			Body.Spent = 1. - LeftOver(SincePeak, Swing.Pressure());
 			if (Practising() && Player == 0) ReturnSpin = TopSpin(Struck.Velocity, Struck.Spin) / UE_DOUBLE_TWO_PI;
 		}
 
 		bServing = bToss;
+		if (bToss) Body.Spent = 0.;
 		Body.Strain = bToss ? 0. : Awkward(Body, Touch.Position, StrikeSwing[Player].bForehand, Dir);
 		Body.StrikePoint = Touch.Position;
 		Body.StrikePeakTime = StrikeSwing[Player].PeakTime;

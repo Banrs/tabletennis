@@ -43,7 +43,7 @@ namespace Rally
 			bool bIn = false, bForehand = false;
 			int32 Swings = 0;
 			EStroke Kind = EStroke::Auto;
-			double Speed = 0., Spin = 0., FromPeak = 0.;
+			double Speed = 0., Spin = 0., FromPeak = 0., Spent = 0.;
 		};
 
 		// Set up just the incoming flight. No target stroke, swing event, position
@@ -116,6 +116,7 @@ namespace Rally
 						const FVector Axis = FVector::UpVector ^ Game.Ball.Velocity.GetSafeNormal2D();
 						Result.Spin = (Game.Ball.Spin | Axis) / UE_DOUBLE_TWO_PI;
 						Result.FromPeak = I * FMatch::TickSeconds - Peak;
+						Result.Spent = Body.Spent;
 					}
 					if (Event.Kind == EMatchEvent::TableBounce && Game.Hitter == Player && Dir * Event.Position.X > 0.)
 						Result.bIn = true;
@@ -178,21 +179,27 @@ namespace Rally
 	bool FMistimedTest::RunTest(const FString&)
 	{
 		const FHandMotion Drive{ { 5.4, 0., 1.9 }, -.15, 6., .11 };
-		double Speed[3] = {};
+		double Speed[3] = {}, Spin[3] = {}, Spent[3] = {};
 		int32 In = 0, Total = 0;
+		// On time, early enough that the ball is just taken sooner, and so early that it meets the follow-through.
 		for (int32 I = 0; I < 3; ++I)
 		for (const double Pace : { 7., 8., 9., 10. })
 		for (const bool bForehand : { false, true })
 		{
 			const FBallState Feed{ { 1.55, bForehand ? .25 : -.17, .25 }, { -Pace, 0., 1.6 }, { 0., -120., 0. } };
-			const FReturnResult R = PlayFeed(Feed, Drive, 0, bForehand, 4, FMatchTuning::NormalPace, .04 + .085 * I, false);
+			const FReturnResult R = PlayFeed(Feed, Drive, 0, bForehand, 4, FMatchTuning::NormalPace, .04 + .12 * I, false);
 			++Total;
 			In += R.bIn;
 			Speed[I] += R.Speed / 8.;
+			Spin[I] += R.Spin / 8.;
+			Spent[I] += R.Spent / 8.;
 		}
-		AddInfo(FString::Printf(TEXT("On time %.1f m/s, a little early %.1f, very early %.1f. %d of %d land"), Speed[0], Speed[1], Speed[2], In, Total));
+		for (int32 I = 0; I < 3; ++I)
+			AddInfo(FString::Printf(TEXT("%.2f s early: %.1f m/s, %.0f rps, %.0f%% of the swing spent"), .04 + .12 * I, Speed[I], Spin[I], 100. * Spent[I]));
 		TestTrue(TEXT("Each step early costs pace"), Speed[1] < Speed[0] && Speed[2] < .85 * Speed[0]);
+		TestTrue(TEXT("A follow-through cannot spin the ball like the swing"), Spin[2] < .8 * Spin[1]);
 		TestTrue(TEXT("It is still a return"), In >= Total - 2);
+		TestTrue(TEXT("Only the last one was over too soon"), Spent[0] < .02 && Spent[1] < .02 && Spent[2] > .15);
 		return true;
 	}
 
