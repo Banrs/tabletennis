@@ -69,7 +69,7 @@ Playing a ball with the wrong wing, or while caught or stretched, still puts it 
 
 ### Serves
 
-A ball struck 12 to 20 cm above the table can only be served legally at about 4 m/s or from about 6.5 m/s up. The solver used to choose between the two by where the ball would land, so 5 mm more or less toss could make the same swing's serve almost twice as fast. That happened in 112 of 3,528 simulated serves. The strength of the swing now decides alone and it no longer happens. `Rally.Physics.ServiceChoice` checks it.
+A ball struck 12 to 20 cm above the table without topspin can only be served legally at about 4 m/s or from about 6 m/s up. Topspin of 25 to 35 rev/s closes that gap from 20 cm up, and narrows it to between about 4 and 5 m/s at 13 cm. The solver used to choose between the two by where the ball would land, so 5 mm more or less toss could make the same swing's serve almost twice as fast. That happened in 112 of 3,528 simulated serves. The strength of the swing now decides alone and it no longer happens. `Rally.Physics.ServiceChoice` checks it.
 
 ### Side steps
 
@@ -98,8 +98,38 @@ A review looked for places where the help or the presentation overruled the swin
 - What is left of the cuts turning to topspin comes from the rubber alone. A slow cut cannot reverse a heavy loop.
 - The spin and the landing of an early swing come from the loss of racket speed after the peak. With only that loss turned off, a swing 0.24 s early leaves at 10.6 m/s with 51 rev/s and lands 84% of the time. With it, 9.7 m/s, 31 rev/s and 96%. Most of the drop in pace of a slightly early swing was there before and comes from the help spending itself on the timing. No study was found that gives the speed of a racket after contact, so the 0.055 and 0.22 s limits are choices.
 - The feet push off at 10 m/s² instead of 15. Tennis players peak at [4.7 to 4.8 m/s² sideways](https://itpa-tennis.org/itpa-blog/lateral-acceleration-djokovic-nadal-and-on-court-training-part-1). No figure for table tennis was found. All 819 stretched balls in the check are still reached and returned.
-- Beginners win fewer points than before: 59% against Casual, 37% against Club and 23% against Expert, from 65, 51 and 31% in the same games. That is close to the 60, 40 and 22% of December 22.
-- Serves still jump from about 4 to 7 m/s as the hand speeds up, for the reason given under [Serves](#serves). Strokes as long as 0.90 s are still misread.
+- Beginners won fewer points than before. The [next section](#ordinary-swings-and-beginners-december-29) puts that right.
+
+## Ordinary swings and beginners, December 29
+
+A phone swing is weaker than the same intention with a racket. The phone is held in the palm, so the wrist turns it about its own middle, where a racket's rubber sits a hand's length outside the grip. It has no handle, and there is no ball to swing through. The curve in `RacketSpeed` used to help only the hardest swings. It now helps all of them: `.62 v^1.5` in place of `.35 v^1.7`.
+
+Two ends hold that curve. Amateurs looping fed balls were measured at [9.8 m/s with 60 rev/s](https://www.sru.edu/news/043019a). Good players swing at about [13 to 15](https://pmc.ncbi.nlm.nih.gov/articles/PMC5950751/) and [20 m/s](https://pmc.ncbi.nlm.nih.gov/articles/PMC7039029/) in a topspin forehand, and the hardest recorded phone smash read 12 m/s. The line between them is a choice. No study was found that compares a phone swing with a racket swing. The papers were read only as search extracts.
+
+Before is the build before the review, between is the section above. "Win" is the share of 400 points taken by a generated player.
+
+| Check | Before | Between | Now |
+| --- | ---: | ---: | ---: |
+| Racket speed for a 4.5 m/s hand | 4.6 m/s | 4.6 m/s | 6.0 m/s |
+| Loop with a 4.5 m/s hand | 8.8 m/s, 45 rev/s | 8.7 m/s, 45 rev/s | 9.8 m/s, 58 rev/s |
+| Drive with a 4.5 m/s hand | 11.4 m/s, 23 rev/s | 11.4 m/s, 23 rev/s | 12.9 m/s, 35 rev/s |
+| Beginner wins v Casual, Club, Expert | 62, 48, 36% | 58, 40, 23% | 68, 56, 38% |
+| Regular wins v Casual, Club, Expert | 80, 74, 54% | 78, 64, 50% | 88, 80, 64% |
+| Random swings that land | 99.9% | 97.4% | 98.6% |
+| The same above 7 m/s | 99.8% | 95.4% | 97.8% |
+| Random swings given more than 10 rev/s by the help | 17.6% | 10.0% | 10.9% |
+| Cuts leaving as topspin against 400 to 550 rad/s | 68% | 29% | 14% |
+| Most speed lost by swinging harder | 16% | 12% | 10% |
+| Slow pushes without a backswing, share of speed read | | 87% | 91% |
+| Largest serve step for 0.1 m/s of hand, met at 26 cm | | 1.4 m/s | 0.4 m/s |
+| The same, met at 17 cm | | 2.8 m/s | 2.8 m/s |
+
+- How often a beginner should win has no source and is a choice, like every win rate in these notes. They are results of the simulation. None was ever set as a goal by the game's owner. The checks in `Rally.Match.Rival` now ask for at least 60% of points against Casual, more than half against Club and 30% against Expert.
+- The CPU is easier because it makes more mistakes and swings 15% softer through the stronger curve. The player gets nothing hidden. On Casual the extra mistakes go long or into the net and not wide, so they don't make a beginner run.
+- The price is that a good player beats Expert more often: the most skilled generated player takes 92% of points, from 81%.
+- Slowing a ball costs less of the help, so that a shot which had to be slowed still lands. Topspin above 150 rev/s no longer counts as useful. The [best players reach about 180](https://www.sru.edu/news/043019a), but on a ball below the tape it leaves less room at every speed, and a harder swing came out slower.
+- A driven serve carries 15 to 25 rev/s of topspin instead of 5 to 12. Good players average [39 to 46 rev/s](https://www.researchgate.net/publication/261878178) on a serve. That closes the gap between soft and driven serves when the ball is met about 26 cm up. The median serve in simulated games is met at 17 cm, where the jump remains. See [Serves](#serves).
+- At its fastest a hand neither speeds up nor slows down, and the swing reader took that for rest and started to forget it. It now stays alert for 0.15 s after the last hard push. A 0.90 s stroke at 5 m/s still reads wrong, but takes over 2 m of hand travel. At 1.5 m/s it reads 76% without a backswing.
 
 ## What changed in the recordings
 
