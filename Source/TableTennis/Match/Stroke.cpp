@@ -21,6 +21,8 @@ namespace Rally
 		constexpr double StillLoading = .045;
 		/** How long after its peak a swing can still meet the ball. A racket held out blocks for longer. */
 		constexpr double HitMemory = .24, TouchMemory = .42;
+		/** A swing runs out after its peak. The blade that meets the ball this much later has lost up to this share of its speed. */
+		constexpr double Fresh = .055, Spent = .22, MostSpent = .5;
 
 		// The feet brake into a plant. Extrapolating a retreat to the
 		// end of the whole swing can move contact past the recovery.
@@ -41,6 +43,15 @@ namespace Rally
 			const double Space = (Ball.Position.X - Body.Position.X) * Direction;
 			const double Closing = (Body.Velocity.X - FlightRate * Ball.Velocity.X) * Direction;
 			return (Space + .065) / FMath::Max(.45, Closing);
+		}
+
+		/**
+		 * The speed a swing still has when the ball arrives. A racket is fast for an instant, and an early swing meets the ball
+		 * with its follow-through. A touch is a racket held in the way, and has no such instant.
+		 */
+		double LeftOver(double SincePeak, double Pressure)
+		{
+			return 1. - MostSpent * FMath::SmoothStep(Fresh, Spent, SincePeak) * FMath::SmoothStep(TouchSpeed, HitSpeed, Pressure);
 		}
 
 		// Help is spent on getting to the ball and on taking its pace. Standing beside an easy one costs nothing.
@@ -327,15 +338,17 @@ namespace Rally
 		else if (!bSensorSwing[Player]) StrikeSwing[Player].bForehand = Meeting.bForehand;
 		const FSwing& Stroke = StrikeSwing[Player];
 		const double Dir = Direction(Player);
-		if (bToss) Body.Path = PlanServe(Incoming[Player], Stroke, Dir, bSensorSwing[Player]);
-		else
+		// The same swing at the same ball has the same answer. Only work it out for news.
+		FPhonePlan& Known = PhonePlan[Player];
+		if (Known.Meeting != Meeting.Id || Known.Sample != Stroke.PeakTime || Known.At != Incoming[Player].Position)
 		{
-			// The same swing at the same ball has the same answer. Only work it out for news.
-			FPhonePlan& Known = PhonePlan[Player];
-			if (Known.Meeting != Meeting.Id || Known.Sample != Stroke.PeakTime || Known.At != Incoming[Player].Position)
-				Known = { Meeting.Id, Stroke.PeakTime, Incoming[Player].Position, Phone::Plan(Incoming[Player], Stroke, Dir, Meeting.Timing) };
-			Body.Path = Known.Path;
+			FSwing AtBall = Stroke;
+			if (bSensorSwing[Player] && !bToss)
+				AtBall.Velocity *= LeftOver(SwingAge[Player] + Meeting.In - (Stroke.PeakTime - Stroke.StartTime), Stroke.Pressure());
+			Known = { Meeting.Id, Stroke.PeakTime, Incoming[Player].Position, bToss ?
+				PlanServe(Incoming[Player], Stroke, Dir, bSensorSwing[Player]) : Phone::Plan(Incoming[Player], AtBall, Dir, Meeting.Timing) };
 		}
+		Body.Path = Known.Path;
 		// Choosing a reachable arm pose at the crossover must not mirror
 		// the recorded wrist action or steer the ball to another lane.
 		Body.Path.FitGrip(Meeting.bForehand);

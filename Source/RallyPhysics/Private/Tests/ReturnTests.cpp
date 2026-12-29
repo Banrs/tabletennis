@@ -253,6 +253,51 @@ namespace Rally
 		return true;
 	}
 
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnCutTest, "Rally.Return.CutsKeepTheirSpin", ReturnFlags)
+	/** Help may move a cut, but only the rubber spins it. */
+	bool FReturnCutTest::RunTest(const FString&)
+	{
+		FRandomStream Random(3);
+		for (double Roll : { -80., 130., 320., 470. })
+		{
+			constexpr int32 Cuts = 400;
+			int32 In = 0, Turned = 0;
+			double Raw = 0., Out = 0.;
+			for (int32 I = 0; I < Cuts; ++I)
+			{
+				const double Hand = Random.FRandRange(2.5, 8.), Down = Random.FRandRange(-1.1, -.55);
+				const FBallState Ball = Feed(Random.FRandRange(.05, .3), 1., Random.FRandRange(1.5, 2.8), Random.FRandRange(5., 9.), Roll);
+				const FShot Shot = Play(Ball, MakeSwing(Hand * DirectionAt(0., Down, 1.), Random.FRandRange(.2, .8)));
+				const double Before = TopSpin(Shot.Raw.Velocity, Shot.Raw.Spin) / UE_DOUBLE_TWO_PI;
+				Raw += Before / Cuts;
+				Out += Shot.Top() / Cuts;
+				Turned += Before < 0. && Shot.Top() > 0.;
+				In += Shot.In();
+			}
+			AddInfo(FString::Printf(TEXT("Cutting %.0f rad/s: %.0f rev/s off the rubber, %.0f after help, %d of %d land"), Roll, Raw, Out, In, Cuts));
+			TestEqual(TEXT("Help never turns backspin into topspin"), Turned, 0);
+			TestTrue(TEXT("Help leaves the spin alone"), FMath::Abs(Raw - Out) < 1.);
+			TestTrue(TEXT("Cuts still go over"), In >= .92 * Cuts);
+		}
+		return true;
+	}
+
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnLiftTest, "Rally.Return.LiftMakesTheSpin", ReturnFlags)
+	/** The same hand speed at the same ball. Swinging level has to give a flatter, less spun shot than swinging up. */
+	bool FReturnLiftTest::RunTest(const FString&)
+	{
+		for (double Hand : { 6., 7., 8. })
+		{
+			const FShot Level = Play(Feed(.25), MakeSwing(FVector(Hand, 0., 0.), 0.));
+			const FShot Rising = Play(Feed(.25), MakeSwing(Hand * DirectionAt(0., .6, 1.), -.2));
+			AddInfo(FString::Printf(TEXT("Hand %.0f m/s: level %.0f km/h and %.0f rev/s, rising %.0f km/h and %.0f rev/s"), Hand,
+				3.6 * Level.Speed(), Level.Top(), 3.6 * Rising.Speed(), Rising.Top()));
+			TestTrue(TEXT("Both land"), Level.In() && Rising.In());
+			TestTrue(TEXT("The level one is flatter and faster"), Level.Speed() > Rising.Speed() + 1. && Level.Top() < Rising.Top() - 12.);
+		}
+		return true;
+	}
+
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOpenerTest, "Rally.Return.LoopingACut", ReturnFlags)
 	bool FReturnOpenerTest::RunTest(const FString&)
 	{

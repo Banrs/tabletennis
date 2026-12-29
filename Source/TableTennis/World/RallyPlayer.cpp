@@ -770,9 +770,9 @@ void ARallyPlayer::FollowHand(const FMatch& Match, int32 Player, const FPaddlePo
 		// Either side of the same blade makes the same shot. Keep the one being shown as the hit begins.
 		const FVector Out = CourtFrame.TransformVectorNoScale(Path.Face(State.Path.bForehand));
 		if (HandSide == 0.) HandSide = (Out | Rotation.GetAxisX()) < 0. ? -1. : 1.;
-		// Turn the rubber most of the way to the face that made the shot. The rest shows how it was really held.
+		// At the hit, show the face that made the shot. Only a phone held far off it, more than a wrist can turn, keeps some of its own angle.
 		const FQuat Turn = FQuat::FindBetweenNormals(HandSide * Rotation.GetAxisX(), Out);
-		const double Share = FMath::Lerp(.5, .8, FMath::SmoothStep(.8, 1.6, Turn.GetAngle()));
+		const double Share = FMath::Lerp(1., .8, FMath::SmoothStep(.8, 1.6, Turn.GetAngle()));
 		PullTurn = Turn.ToRotationVector() * (Share * Join);
 	}
 	// The match may move a hit it has already planned as the swing goes on. Leave the old plan behind over the time that is left.

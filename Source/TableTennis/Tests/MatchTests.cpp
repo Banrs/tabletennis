@@ -313,7 +313,8 @@ bool FRallyBallTest::RunTest(const FString&)
 			AddInfo(FString::Printf(TEXT("Slow flight at %d, ball %s v %s after %d"), I,
 				*Start.Position.ToString(), *Start.Velocity.ToString(), int32(Match.Bodies[Match.Hitter].Stroke)));
 		Shortest = FMath::Min(Shortest, Speed);
-		Advance(Free, Step);
+		FBallContacts Bounces;
+		Advance(Free, Step, &Bounces);
 		if (Striker != INDEX_NONE)
 		{
 			// Independently follow both parts of a tick that includes a strike.
@@ -321,9 +322,23 @@ bool FRallyBallTest::RunTest(const FString&)
 			const FPlayerBody& Body = Match.Bodies[Striker];
 			const double Left = Body.SinceStrike / Pace;
 			if (!TestTrue(TEXT("Strike inside this tick"), Left >= 0. && Left <= Step + 1.e-10)) break;
-			const double T = 1. - Left / Step;
-			Free = { FMath::Lerp(Start.Position, Free.Position, T), FMath::Lerp(Start.Velocity, Free.Velocity, T),
-				FMath::Lerp(Start.Spin, Free.Spin, T) };
+			// A ball can bounce in the same tick, on either side of the hit. Stay on the part of the flight that was struck.
+			FBallState From = Start;
+			double Begin = 0., End = Step;
+			for (const FBallContact& Bounce : Bounces)
+			{
+				if (Bounce.Time > Step - Left)
+				{
+					Free = Bounce.Before();
+					End = Bounce.Time;
+					break;
+				}
+				From = Bounce.After();
+				Begin = Bounce.Time;
+			}
+			const double T = (Step - Left - Begin) / (End - Begin);
+			Free = { FMath::Lerp(From.Position, Free.Position, T), FMath::Lerp(From.Velocity, Free.Velocity, T),
+				FMath::Lerp(From.Spin, Free.Spin, T) };
 			Worst = FMath::Max(Worst, FVector::Dist(Free.Position, Body.StrikePoint));
 			if (!TestTrue(TEXT("Ball actually closed on rubber"), StrikeWithRubber(Free, Body.StrikeNormal, Body.StrikeVelocity))) break;
 			FAssistTuning Help;
@@ -956,6 +971,8 @@ bool FRallyReloadTest::RunTest(const FString&)
 				Receiver.bSwinging = true;
 				Receiver.Swing.bForehand = false;
 				Receiver.Swing.Velocity = FVector(5., 0., 1.);
+				// Fastest as it gets there. A swing that is already over would meet the ball with less.
+				Receiver.Swing.PeakTime = Receiver.Swing.SampleTime = .10;
 			}
 		}
 		Match.Tick(Server, Receiver);
@@ -1207,6 +1224,30 @@ bool FRallyFreeContactTest::RunTest(const FString&)
 	TestTrue(TEXT("Exercise plenty of hits"), Strikes > 1000);
 	TestTrue(TEXT("A hit almost never arrives without warning"), Hurried * 50 < Strikes);
 	TestTrue(TEXT("Contact tick prediction within a millimetre"), FMath::Max(WorstFree, WorstAssisted) < .001);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallyDeadBallTest, "Rally.Match.DeadBallFalls", TestFlags)
+/** The slow clock is for playing the ball. Once the point is over it drops like any other ball. */
+bool FRallyDeadBallTest::RunTest(const FString&)
+{
+	FMatchTuning Tuning;
+	Tuning.bExhibition = true;
+	FMatch Match(5, true, Tuning);
+	int32 Points = 0, Slow = 0;
+	double Pace = 0.;
+	for (int32 I = 0; I < 240 * 240 && Match.Phase != EPhase::GameOver; ++I)
+	{
+		const EPhase Before = Match.Phase;
+		Match.Tick({}, {});
+		if (Match.Phase == EPhase::PointOver && Before != Match.Phase) { ++Points; Pace = Match.BallSeconds(1.); }
+		if (Match.Phase != EPhase::PointOver) continue;
+		TestTrue(TEXT("It never slows down again"), Match.BallSeconds(1.) >= Pace - 1.e-9);
+		Pace = Match.BallSeconds(1.);
+		Slow += Match.PhaseTime > .5 && Pace < .97;
+	}
+	TestTrue(TEXT("Some points were played"), Points > 4);
+	TestEqual(TEXT("Half a second later it falls in real time"), Slow, 0);
 	return true;
 }
 

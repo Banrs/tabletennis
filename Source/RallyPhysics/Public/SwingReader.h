@@ -85,6 +85,8 @@ namespace Rally
 		double EndShare = 0.5;
 		/** Seconds over which accelerometer drift is forgotten. */
 		double VelocityMemory = 0.45;
+		/** The same while the hand is clearly swinging. */
+		double StrokeMemory = 1.0;
 		double OffsetMemory = 0.18;
 		/** The sensor represents the centre of the grip. Distance to the virtual sweet spot, in metres. */
 		double Lever = Court::GripToBlade;

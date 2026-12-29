@@ -172,6 +172,30 @@ namespace Rally
 		return true;
 	}
 
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMistimedTest, "Rally.Match.MistimingCostsPace",
+		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	/** A swing that is over before the ball comes still gets it back, but with what is left of the swing. */
+	bool FMistimedTest::RunTest(const FString&)
+	{
+		const FHandMotion Drive{ { 5.4, 0., 1.9 }, -.15, 6., .11 };
+		double Speed[3] = {};
+		int32 In = 0, Total = 0;
+		for (int32 I = 0; I < 3; ++I)
+		for (const double Pace : { 7., 8., 9., 10. })
+		for (const bool bForehand : { false, true })
+		{
+			const FBallState Feed{ { 1.55, bForehand ? .25 : -.17, .25 }, { -Pace, 0., 1.6 }, { 0., -120., 0. } };
+			const FReturnResult R = PlayFeed(Feed, Drive, 0, bForehand, 4, FMatchTuning::NormalPace, .04 + .085 * I, false);
+			++Total;
+			In += R.bIn;
+			Speed[I] += R.Speed / 8.;
+		}
+		AddInfo(FString::Printf(TEXT("On time %.1f m/s, a little early %.1f, very early %.1f. %d of %d land"), Speed[0], Speed[1], Speed[2], In, Total));
+		TestTrue(TEXT("Each step early costs pace"), Speed[1] < Speed[0] && Speed[2] < .85 * Speed[0]);
+		TestTrue(TEXT("It is still a return"), In >= Total - 2);
+		return true;
+	}
+
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEndLineReturnTest, "Rally.Match.EndLineReturn",
 		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 

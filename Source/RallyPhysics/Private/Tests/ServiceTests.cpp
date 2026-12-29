@@ -137,11 +137,12 @@ namespace Rally
 				const FStrokePath Sweep = PlanServe(Drop, Cut, Dir, false);
 				const FVector Face = Sweep.Sample(0.).Face(true);
 				const FVector CutTip = Sweep.Sample(0.).Rotation.GetAxisZ();
-				TestTrue(TEXT("The tip sweeps across the end line with a near-level shaft"),
-					Dir * CutTip.Y > .75 && FMath::Abs(CutTip.Z) < .14 && FMath::Abs(Face | CutTip) < 1.e-6);
+				TestTrue(TEXT("The tip points across the end line, a little below the hand"),
+					Dir * CutTip.Y > .75 && CutTip.Z > -.45 && CutTip.Z < .14 && FMath::Abs(Face | CutTip) < 1.e-6);
 				const FBallState Shot = AssistServe(Drop, Cut, Sweep, Dir);
 				const double Spin = TopSpin(Shot.Velocity, Shot.Spin);
-				TestTrue(TEXT("The open face brushes beneath the ball"), Face.Z > .975 &&
+				// As open as this much backspin at this pace takes on real rubber.
+				TestTrue(TEXT("The open face brushes beneath the ball"), Face.Z > .5 &&
 					(Drop.Position - Sweep.Sample(0.).Centre).Equals(Face * Court::ContactOffset, .0001));
 				TestTrue(TEXT("The brush closes on the descending toss"), ((Sweep.Velocity - Drop.Velocity) | Face) > 0.);
 				TestTrue(TEXT("The brush and the spin agree from both ends"), Spin < -135.);
@@ -150,21 +151,61 @@ namespace Rally
 				const FStrokePath Fast = PlanServe(Drop, Cut, Dir, false);
 				const FVector FastTip = Fast.Sample(0.).Rotation.GetAxisZ();
 				TestTrue(TEXT("On the faster serve the head drops outside the hand"),
-					Dir * FastTip.Y > .40 && FastTip.Z < -.26 && Dir * FastTip.X > Dir * CutTip.X);
+					Dir * FastTip.Y > .40 && FastTip.Z < -.26 && FastTip.Z < CutTip.Z);
 				TestTrue(TEXT("A forward serve keeps a steeper blade and forward roll"), Fast.Sample(0.).Face(true).Z < .72 &&
 					Dir * AssistServe(Drop, Cut, Fast, Dir).Spin.Y > 0.);
 				for (const FStrokePath* Action : { &Sweep, &Fast })
 				{
 					const FBladePose Before = Action->Sample(-.006), At = Action->Sample(0.), After = Action->Sample(.006);
-					const FVector Arrive = At.Centre - Before.Centre, Leave = After.Centre - At.Centre;
-					TestTrue(TEXT("The forearm sweeps inwards through both sides of contact"),
-						Dir * Arrive.Y < 0. && Dir * Leave.Y < 0. &&
-						Dir * Arrive.X > 0. && Dir * Leave.X > 0.);
+					const FVector Arrive = At.Centre - Action->Sample(-.03).Centre, Leave = Action->Sample(.03).Centre - At.Centre;
+					TestTrue(TEXT("The forearm goes through the ball and curls inwards as it does"),
+						Dir * Arrive.X > 0. && Dir * Leave.X > 0. && (Arrive.GetSafeNormal() ^ Leave.GetSafeNormal()).Z < -.05);
 					TestTrue(TEXT("The shaft keeps turning through the brush"),
 						Before.Rotation.AngularDistance(At.Rotation) > .025 &&
 						At.Rotation.AngularDistance(After.Rotation) > .025);
 				}
 			}
+		}
+		return true;
+	}
+
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceRacketTest, "Rally.Physics.ServeComesOffTheRacket",
+		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	bool FServiceRacketTest::RunTest(const FString&)
+	{
+		// Whatever the help decides, the racket on the screen has to be one that would really have served that ball.
+		FRandomStream Random(11);
+		double Off = 0., Worst = 0., Spin = 0.;
+		constexpr int32 Serves = 300;
+		for (int32 I = 0; I < Serves; ++I)
+		{
+			const double Dir = I % 4 < 2 ? 1. : -1., Wing = I % 2 ? 1. : -1.;
+			const double Hand = Random.FRandRange(.8, 8.), Rise = Random.FRandRange(-1., .3), Turn = Random.FRandRange(-.9, .9), Open = Random.FRandRange(-.3, 1.);
+			FSwing S;
+			S.bForehand = Wing > 0.;
+			S.Velocity = Hand * DirectionAt(Turn, Rise, 1.);
+			S.Face = Wing * DirectionAt(0., Open, 1.);
+			const FBallState Toss{ FVector(-1.5 * Dir, -.5 * Dir, Random.FRandRange(.13, .3)), FVector(0., 0., -Random.FRandRange(1.6, 2.3)) };
+			const FStrokePath Path = PlanServe(Toss, S, Dir, true);
+			const FBallState Served = AssistServe(Toss, S, Path, Dir);
+			FBallState Struck = Toss;
+			TestTrue(TEXT("The racket meets the ball"), StrikeWithRubber(Struck, Path.Contact.Face(S.bForehand), Path.Velocity));
+			const double Error = (Struck.Velocity - Served.Velocity).Size();
+			Off += Error / Serves;
+			Worst = FMath::Max(Worst, Error);
+			Spin += (Struck.Spin - Served.Spin).Size() / UE_DOUBLE_TWO_PI / Serves;
+		}
+		AddInfo(FString::Printf(TEXT("The drawn racket gives the served ball to within %.2f m/s on average, %.2f at worst, and %.1f rev/s"), Off, Worst, Spin));
+		TestTrue(TEXT("The racket and the ball agree"), Off < .25 && Worst < 1.6 && Spin < 8.);
+		double Last = 0.;
+		for (double Hand : { 1., 2., 3.5, 6. })
+		{
+			FSwing S;
+			S.bForehand = true;
+			S.Velocity = FVector(Hand, 0., 0.);
+			const double Bat = PlanServe({ FVector(-1.5, -.5, .2), FVector(0., 0., -2.) }, S, 1., true).Velocity.Size();
+			TestTrue(TEXT("A faster hand shows a faster racket"), Bat > Last + .1);
+			Last = Bat;
 		}
 		return true;
 	}

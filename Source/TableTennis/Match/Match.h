@@ -109,7 +109,7 @@ namespace Rally
 		double SwingLead = 0.112;
 		/** Real seconds a swing may come before the ball can be hit at all, and still wait for it. */
 		double SwingMemory = 0.36;
-		double RunSpeed = 3.4, RunAcceleration = 15.;
+		double RunSpeed = 3.4, RunAcceleration = 10.;
 		/** How far the hand can be from its ideal place and still reach the ball. */
 		double Reach = 0.55;
 		ERivalLevel Rival = ERivalLevel::Club;

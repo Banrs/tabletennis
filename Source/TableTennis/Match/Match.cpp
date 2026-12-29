@@ -376,6 +376,10 @@ namespace Rally
 		{
 			if (C.ApproachSpeed >= 0.6) BounceEvent(C, 0.);
 		}
+		// The slow clock is there to give a player time to reach the ball. Nobody is chasing this one,
+		// so let it fall and roll away at the speed of a real ball.
+		constexpr double WakeUp = .12;
+		Rate += (1. - Rate) * (1. - FMath::Exp(-TickSeconds / WakeUp));
 	}
 
 	bool FMatch::Touches(int32 Player, const FVector& At, double Margin, FVector& On, double& Deep) const

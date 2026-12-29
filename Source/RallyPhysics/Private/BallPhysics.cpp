@@ -189,4 +189,57 @@ namespace Rally
 		Ball.Spin -= Twist * (1. - Rubber::TwistRetention);
 		return true;
 	}
+
+	bool RacketFor(const FBallState& Before, const FBallState& After, FVector& FaceNormal, FVector& BladeVelocity)
+	{
+		const FVector Push = After.Velocity - Before.Velocity;
+		// The change of spin, as the speed along the rubber that goes with it on a thin shell.
+		const FVector Turn = (After.Spin - Before.Spin) * (FlightRadius / 1.5);
+		if (Push.Size() < .1) return false;
+
+		// With this face, the drag along the rubber is one number for both. Speed is seen more easily than spin.
+		constexpr double SpinShare = .35;
+		const auto Drag = [&](const FVector& Normal)
+		{
+			return FMath::Lerp(FVector::VectorPlaneProject(Push, Normal), Normal ^ Turn, SpinShare);
+		};
+		const auto Miss = [&](const FVector& Normal)
+		{
+			if ((Push | Normal) < .3) return 1.e6;
+			const FVector Along = Drag(Normal);
+			return (FVector::VectorPlaneProject(Push, Normal) - Along).SizeSquared() +
+				SpinShare * ((Normal ^ Turn) - Along).SizeSquared() + SpinShare * FMath::Square(Turn | Normal);
+		};
+		// Exact when the spin axis is square to the push. Settle the rest by looking around it.
+		const FVector Straight = Push.GetSafeNormal();
+		const double Graze = FMath::Asin(FMath::Min(.97, Turn.Size() / Push.Size()));
+		FVector Best = (Straight * FMath::Cos(Graze) + (Turn.GetSafeNormal() ^ Straight) * FMath::Sin(Graze)).GetSafeNormal();
+		double Least = Miss(Best);
+		for (double Step = .24; Step > .002; Step *= .6)
+		{
+			const FVector Side = (FMath::Abs(Best.Z) < .9 ? FVector::UpVector : FVector::ForwardVector) ^ Best;
+			const FVector A = Side.GetSafeNormal(), B = Best ^ A, From = Best;
+			for (const FVector& Way : { A, -A, B, -B })
+			{
+				const FVector Trial = (From + Way * Step).GetSafeNormal();
+				const double Here = Miss(Trial);
+				if (Here < Least) { Least = Here; Best = Trial; }
+			}
+		}
+		if (Least >= 1.e6) return false;
+
+		// Both factors fall slowly with speed, so a few rounds of division settle them.
+		const double Press = Push | Best;
+		const FVector Along = Drag(Best);
+		double Closing = Press / 1.8, Slip = Along.Size() / .7;
+		for (int32 I = 0; I < 12; ++I)
+		{
+			Closing = Press / Rubber::Bounce(Closing);
+			Slip = Along.Size() / Rubber::Grip(Slip);
+		}
+		FaceNormal = Best;
+		BladeVelocity = Best * ((Before.Velocity | Best) + Closing) + FVector::VectorPlaneProject(Before.Velocity, Best)
+			- (Before.Spin ^ (FlightRadius * Best)) + Along / Rubber::Grip(Slip);
+		return true;
+	}
 }

@@ -118,7 +118,10 @@ namespace Rally
 		Smooth = FQuat::Slerp(Carried, Sample.Attitude, 1. - FMath::Exp(-UE_DOUBLE_TWO_PI * Cutoff * Step)).GetNormalized();
 
 		StillFor = TurnRate < 0.25 && Sample.Acceleration.Size() < 0.04 ? StillFor + Step : 0.;
-		const double Memory = StillFor > 0.15 ? 0.045 : Tuning.VelocityMemory;
+		// Forgetting protects a quiet hand from drift. In the middle of a stroke it would only make a long swing read
+		// slower than a short one, and drift has no time to build up there.
+		const double Busy = FMath::Max(FMath::SmoothStep(.35, 1.2, Sample.Acceleration.Size()), FMath::SmoothStep(2., 6., TurnRate));
+		const double Memory = StillFor > 0.15 ? 0.045 : FMath::Lerp(Tuning.VelocityMemory, Tuning.StrokeMemory, Busy);
 		Velocity = (Velocity + 0.5 * (Acceleration + Next) * Step) * FMath::Exp(-Step / Memory);
 		Acceleration = Next;
 		Offset = ((Offset + Velocity * Step) * FMath::Exp(-Step / Tuning.OffsetMemory)).GetClampedToMaxSize(0.35);
@@ -312,6 +315,9 @@ namespace Rally
 		// motion. A jab that accelerates even for one sample stays immediate.
 		if (!bServing && Lead < .8 && CandidatePeak < 1.5 && Candidate.PeakTime == Candidate.StartTime &&
 			(Time - Candidate.StartTime < .075 || Speed < .9 * CandidatePeak)) return;
+		// What only slows down after a long stroke is the end of that stroke. A new one has to speed up first.
+		if (Current.Id && !Current.bWithdrawn && bForehand == Current.bForehand && Candidate.PeakTime == Candidate.StartTime &&
+			Time - Current.PeakTime < .45 && Speed < .9 * CandidatePeak) return;
 		Current = Candidate;
 		Current.SampleTime = Time;
 		Current.Id = ++Swings;

@@ -143,7 +143,10 @@ namespace Rally
 		const double ToNet = FMath::Max(.15, -Direction * Struck.Position.X);
 		const double Below = FMath::SmoothStep(-.03, .09, FMath::Atan2(NetHeight + 2. * BallRadius - Struck.Position.Z, ToNet));
 		const double Brake = FMath::Lerp(HardestBrake, LiftedBrake, Below);
-		const double MostDip = Tuning.DipLimit * FMath::Lerp(.35, 1., FMath::SmoothStep(.6, 1.45, ToNet));
+		// The curve belongs to the racket. Help can only sharpen a topspin that is already there. A cut keeps its
+		// backspin and a flat hit stays flat, and both have to come down by pace and angle alone.
+		const double Rolling = FMath::Max(0., TopSpin(Struck.Velocity, Struck.Spin));
+		const double MostDip = FMath::Min(Tuning.DipLimit, Tuning.DipShare * Rolling) * FMath::Lerp(.35, 1., FMath::SmoothStep(.6, 1.45, ToNet));
 		const auto Soft = [&](double Pace)
 		{
 			return ProbeShot(Apply(Struck, Direction, { Pace, Arc, Good.Heading }), Direction).NetClearance >= Tuning.NetMargin;

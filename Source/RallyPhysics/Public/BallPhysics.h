@@ -51,4 +51,10 @@ namespace Rally
 	 * BladeVelocity is measured where the ball touches. Returns false if they are separating.
 	 */
 	RALLYPHYSICS_API bool StrikeWithRubber(FBallState& Ball, const FVector& FaceNormal, const FVector& BladeVelocity);
+
+	/**
+	 * The other way round: the face and blade velocity that turn one flight into another. Rubber cannot spin a ball about
+	 * its own normal or push it without spinning it, so this is the closest one hit can come to both velocity and spin.
+	 */
+	RALLYPHYSICS_API bool RacketFor(const FBallState& Before, const FBallState& After, FVector& FaceNormal, FVector& BladeVelocity);
 }

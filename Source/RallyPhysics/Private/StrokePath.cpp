@@ -138,6 +138,19 @@ namespace Rally
 		Path.Velocity.Z = FMath::Clamp(.75 * Path.ServeInput.Z, -1.25, .30);
 		Path.Velocity += Normal * FMath::Max(0., Press - ((Path.Velocity - Incoming.Velocity) | Normal));
 		PlaceBlade(Path, Incoming, Normal, Direction, 0., Slope, Speed);
+
+		// The action has settled which serve this is. Now hold the racket the way that really plays it. The same rubber
+		// that returns every other ball would send this one off just so.
+		const FBallState Ball = AssistServe(Incoming, Swing, Path, Direction);
+		FVector Face, Racket;
+		if (RacketFor(Incoming, Ball, Face, Racket))
+		{
+			Path.Velocity = Racket;
+			// Turn the wrist only as far as the new face asks. The handle stays where the action put it.
+			const FVector Shaft = Path.Contact.Rotation.GetAxisZ();
+			Path.Contact.Rotation = FRotationMatrix::MakeFromXZ(Side * Face, Shaft).ToQuat();
+			Path.Contact.Centre = Incoming.Position - Court::ContactOffset * Face;
+		}
 		return Path;
 	}
 

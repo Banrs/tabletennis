@@ -7,8 +7,11 @@ namespace Rally::Phone
 		constexpr int32 Looks = 7;
 		/** Widest aim at the far end in metres, how fast a turn gets there, and how much of the ball's own line stays. */
 		constexpr double Widest = .78, Turning = 2., Straight = .30;
-		/** The room between net and end line that a player is comfortable with, and the most they brush to get it. */
+		/** The room between net and end line that a player is comfortable with, and the most the path turns to keep the ball in play. */
 		constexpr double EasyWindow = .045, MostTurn = .9;
+		/** The most of that which may go into brushing up the ball. More topspin than this has to come from the player's own swing.
+		 * The hardest swings get a little more for each m/s of racket, or they would come out slower than softer ones. */
+		constexpr double MostBrush = .35, BrushGain = .05, HardRacket = 11.;
 		/** How far from the line of the shot the racket's path may go, sideways and downward, in radians. */
 		constexpr double MostAcross = .65, SteepestCut = 1.15;
 		/** A phone in a relaxed hand faces across the body, on either side. Only a turn away from that is meant. */
@@ -18,7 +21,7 @@ namespace Rally::Phone
 		/** A brush still presses into the ball with this share of the speed. */
 		constexpr double LeastPressure = .2;
 		/** The most the player's own face raises or lowers the shot off an easy ball, in radians. Demand adds to it. */
-		constexpr double OwnHeight = .11;
+		constexpr double OwnHeight = .14;
 		/** The tilt away from the coach's face that does most of that. */
 		constexpr double MostTilt = .6;
 
@@ -149,7 +152,7 @@ namespace Rally::Phone
 		const double Hand = Swing.Velocity.Size();
 		if (Hand < .01) return FVector::ZeroVector;
 		// Nobody chops as hard as they smash. A cut is a controlled stroke with a soft hand.
-		constexpr double FastestCut = 6.5;
+		constexpr double FastestCut = 8.;
 		const double Speed = RacketSpeed(Hand);
 		const double Soft = Speed / FMath::Sqrt(1. + FMath::Square(Speed / FastestCut));
 		return Swing.Velocity * (FMath::Lerp(Speed, Soft, Cut(Swing)) / Hand);
@@ -165,7 +168,7 @@ namespace Rally::Phone
 		const double Face = Swing.Line.IsNearlyZero() ? FMath::Atan2(Rubber.Y, FMath::Max(.35, Rubber.X)) : Rubber.Y + Side * NaturalTurn;
 		const double Yaw = FMath::Lerp(Face, Path, .6);
 		// An early hit pulls the ball across the body. A late one leaves it behind.
-		const double Pull = .10 * Side * Timing;
+		const double Pull = .18 * Side * Timing;
 		return Widest * FMath::Tanh(Turning * (Yaw + Pull)) + Straight * From;
 	}
 
@@ -204,6 +207,7 @@ namespace Rally::Phone
 		const double Sideways = FMath::UnwindRadians(FMath::Atan2(Path.Velocity.Y, FMath::Max(.05, Direction * Path.Velocity.X)) - Heading);
 		const FVector Level = DirectionAt(Heading + Within(Sideways, MostAcross), 0., Direction);
 		const double Lift = (1. - Cut(Swing)) * (1. - High);
+		const double Brushing = MostBrush + BrushGain * FMath::Max(0., Bat.Size() - HardRacket);
 		double Elevation = .08, Turn = 0.;
 		FVector Normal(Direction, 0., 0.);
 		for (int32 I = 0; I < Looks; ++I)
@@ -216,9 +220,10 @@ namespace Rally::Phone
 			const double Room = Window.High - Window.Low;
 			Elevation = FMath::Lerp(FMath::Min(Window.Low + .45 * Room, SoftArc(Incoming, Direction) + .03), .95, High);
 			// Hit this hard and this low, a flat ball cannot land. Players turn the extra speed into
-			// spin by brushing across the ball. On a high ball there is room to hit flat.
+			// spin by brushing across the ball. On a high ball there is room to hit flat. Only some of it is
+			// done for them, so a level swing stays flatter than a rising one and gives up pace instead.
 			const double Steep = FMath::SmoothStep(.5 * SteepBrush, SteepBrush, Rise + Turn);
-			const double Brush = Lift * (1. - Steep) * 2.5 * FMath::Clamp(EasyWindow - Room, 0., .1);
+			const double Brush = FMath::Min(Lift * (1. - Steep) * 2.5 * FMath::Clamp(EasyWindow - Room, 0., .1), FMath::Max(0., Brushing - Turn));
 			// The steepest brushes leave no face that keeps the ball down, or gets it up. Players
 			// flatten the swing a little. All of the speed stays.
 			const double Flatten = .9 * (Elevation - Climb(Trial.Velocity));
@@ -232,7 +237,7 @@ namespace Rally::Phone
 		// The player's own face pulls it away from there. Measured in where the ball goes, because the
 		// same few degrees do little to a flat hit and far too much to a fine brush.
 		const double Coach = FMath::Asin(FMath::Clamp(Normal.Z, -1., 1.));
-		const double Pull = OwnHeight * (1. + 1.5 * Demand(Incoming)) * FMath::Tanh((OwnTilt(Swing) - Coach) / MostTilt);
+		const double Pull = OwnHeight * (1. + .9 * Demand(Incoming)) * FMath::Tanh((OwnTilt(Swing) - Coach) / MostTilt);
 		const FVector Face = FaceToward(Incoming, Path.Velocity, Heading, Elevation + Pull, Direction);
 		PlaceBlade(Path, Incoming, Face, Direction, Timing, FMath::Atan(Slope(Swing)), Bat.Size());
 		return Path;

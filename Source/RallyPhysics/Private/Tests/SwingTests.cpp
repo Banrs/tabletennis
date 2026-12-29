@@ -442,4 +442,38 @@ bool FRallySwingRecordingTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallyLongSwingTest, "Rally.Swing.LongStroke", TestFlags)
+/** The same hand speed has to read the same, however long the arm takes over it. */
+bool FRallyLongSwingTest::RunTest(const FString&)
+{
+	constexpr double Hand = 5.;
+	for (const bool bBackswing : { false, true })
+	for (const double Seconds : { .10, .24, .40, .60 })
+	{
+		FSwingReader Reader;
+		double Time = 1.;
+		for (int32 I = 0; I < 50; ++I) Reader.Add(Upright(Time += .01));
+		Reader.Recentre();
+		// Speed that rises from rest and falls back to it, as an arm does.
+		const auto Move = [&](double Speed)
+		{
+			const double Start = Time;
+			while (Time < Start + Seconds - .005)
+			{
+				FPaddleSample S = Upright(Time += .01);
+				S.Acceleration.Z = -Speed * (UE_DOUBLE_PI / Seconds) * FMath::Sin(UE_DOUBLE_TWO_PI * (Time - Start) / Seconds) / Court::Gravity;
+				Reader.Add(S);
+			}
+		};
+		if (bBackswing) Move(-.6 * Hand);
+		Move(Hand);
+		for (int32 I = 0; I < 40; ++I) Reader.Add(Upright(Time += .01));
+		const double Read = Reader.Swing().Velocity.X;
+		AddInfo(FString::Printf(TEXT("%.2f s%s: %.2f of %.0f m/s, %d swing"), Seconds, bBackswing ? TEXT(" after a backswing") : TEXT(""), Read, Hand, Reader.Swing().Id));
+		TestTrue(TEXT("A long swing keeps its speed"), Read > .84 * Hand && Read < 1.06 * Hand);
+		TestEqual(TEXT("It is one swing"), Reader.Swing().Id, 1);
+	}
+	return true;
+}
+
 #endif

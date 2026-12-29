@@ -16,8 +16,9 @@ namespace Rally
 		double SpeedLimit = 0.9;
 		/** The same for adding pace to a soft touch. Raising the floor is cheap. */
 		double FloorLimit = 2.6;
-		/** Most topspin added to bring a fast ball down, rad/s. */
+		/** Most topspin added to bring a fast ball down, rad/s, and as a share of the topspin the racket gave it. */
 		double DipLimit = 340.;
+		double DipShare = .15;
 		double NetMargin = 0.035;
 		double EndMargin = 0.14;
 		double SideMargin = 0.09;
