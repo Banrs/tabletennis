@@ -298,6 +298,47 @@ namespace Rally
 		return true;
 	}
 
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOrdinaryTest, "Rally.Return.OrdinarySwing", ReturnFlags)
+	/** An ordinary phone swing has to do what an ordinary racket swing does. Amateurs looped at 9.8 m/s with 60 turns a second. */
+	bool FReturnOrdinaryTest::RunTest(const FString&)
+	{
+		double Speed = 0., Spin = 0.;
+		const double Rolls[] = { -120., 60., 200. };
+		for (double Roll : Rolls)
+		{
+			const FShot Loop = Play(Feed(.24, 1., 1.6, 6.5, Roll), MakeSwing(4.5 * DirectionAt(0., .78, 1.), -.35));
+			TestTrue(TEXT("It lands"), Loop.In());
+			Speed += Loop.Speed() / 3.;
+			Spin += Loop.Top() / 3.;
+		}
+		AddInfo(FString::Printf(TEXT("A 4.5 m/s phone loops at %.1f m/s with %.0f turns a second"), Speed, Spin));
+		TestTrue(TEXT("As fast as an amateur's loop"), Speed > 9. && Speed < 11.);
+		TestTrue(TEXT("With as much spin"), Spin > 50. && Spin < 70.);
+		return true;
+	}
+
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnHardLowTest, "Rally.Return.HardOnALowBall", ReturnFlags)
+	/** Below the tape there is little room, but swinging harder still must not send back a softer ball. */
+	bool FReturnHardLowTest::RunTest(const FString&)
+	{
+		double Kept = 1.;
+		for (double Rise : { 0., .2, .6 })
+		for (double Tilt : { -.2, .1 })
+		{
+			double Fastest = 0.;
+			for (double Hand = 7.; Hand < 12.1; Hand += .5)
+			{
+				const FShot Shot = Play(Feed(.12, 1., 1.55, 5.5, 120.), MakeSwing(Hand * DirectionAt(0., Rise, 1.), Tilt));
+				TestTrue(TEXT("It lands"), Shot.In());
+				Fastest = FMath::Max(Fastest, Shot.Speed());
+				Kept = FMath::Min(Kept, Shot.Speed() / Fastest);
+			}
+		}
+		AddInfo(FString::Printf(TEXT("A harder swing keeps at least %.0f%% of the speed"), 100. * Kept));
+		TestTrue(TEXT("Harder is never much slower"), Kept > .9);
+		return true;
+	}
+
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOpenerTest, "Rally.Return.LoopingACut", ReturnFlags)
 	bool FReturnOpenerTest::RunTest(const FString&)
 	{

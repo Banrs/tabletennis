@@ -11,7 +11,7 @@ namespace Rally::Phone
 		constexpr double EasyWindow = .045, MostTurn = .9;
 		/** The most of that which may go into brushing up the ball. More topspin than this has to come from the player's own swing.
 		 * The hardest swings get a little more for each m/s of racket, or they would come out slower than softer ones. */
-		constexpr double MostBrush = .35, BrushGain = .05, HardRacket = 11.;
+		constexpr double MostBrush = .30, BrushGain = .10, HardRacket = 14.;
 		/** How far from the line of the shot the racket's path may go, sideways and downward, in radians. */
 		constexpr double MostAcross = .65, SteepestCut = 1.15;
 		/** A phone in a relaxed hand faces across the body, on either side. Only a turn away from that is meant. */
@@ -135,15 +135,17 @@ namespace Rally::Phone
 
 	double RacketSpeed(double Hand)
 	{
-		// A phone is short, has no handle and nobody wants to let go of it, so it reads low when a
-		// player really goes for one. The hardest recorded smash is 12 m/s at the virtual rubber,
-		// where good players swing a real racket at 20 m/s and more. An ordinary swing is 4 to
-		// 5 m/s and plays an ordinary drive at about that speed. This is a model, not a measurement.
-		// The bend at the top is where the fastest real arms are, not a limit anyone meets.
+		// A phone reads low on every real swing, not only on the hardest. It is held in the palm, so the wrist
+		// turns it about its own middle, where a racket is a lever with the rubber a hand's length outside
+		// the grip. It has no handle, nobody wants to let go of it, and there is no ball to swing through.
+		// Two ends hold the curve. An ordinary swing of 4 to 5 m/s loops the ball at about 10 m/s with 60 turns
+		// a second, which is what amateurs were measured at. The hardest recorded phone smash, 12 m/s, comes out
+		// near the 20 m/s and more of good players with a real racket. The line between them is a choice.
+		// No study compares the two swings. The bend at the top is where the fastest real arms are.
 		constexpr double Fastest = 34.;
-		// A gentle push is mostly arm and body, which a phone hardly feels. It gets a little behind it. A real swing gets nothing.
+		// A gentle push is mostly arm and body, which a phone hardly feels. It gets a little more behind it.
 		const double Own = FMath::Max(0., Hand);
-		const double Speed = .35 * FMath::Pow(Own, 1.7) + 1.6 * Own * FMath::Exp(-Own);
+		const double Speed = .62 * FMath::Pow(Own, 1.5) + 1.6 * Own * FMath::Exp(-Own);
 		return Speed / FMath::Pow(1. + FMath::Pow(Speed / Fastest, 4.), .25);
 	}
 
@@ -152,7 +154,7 @@ namespace Rally::Phone
 		const double Hand = Swing.Velocity.Size();
 		if (Hand < .01) return FVector::ZeroVector;
 		// Nobody chops as hard as they smash. A cut is a controlled stroke with a soft hand.
-		constexpr double FastestCut = 8.;
+		constexpr double FastestCut = 10.;
 		const double Speed = RacketSpeed(Hand);
 		const double Soft = Speed / FMath::Sqrt(1. + FMath::Square(Speed / FastestCut));
 		return Swing.Velocity * (FMath::Lerp(Speed, Soft, Cut(Swing)) / Hand);

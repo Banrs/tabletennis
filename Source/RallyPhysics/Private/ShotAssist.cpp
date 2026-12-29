@@ -12,7 +12,7 @@ namespace Rally
 		/** A drive has to have at least this much room between the net and the end line. */
 		const double Room = FMath::DegreesToRadians(.5);
 		/** The least of its pace a hard hit keeps from a ball that can be hit down or flat, and from one that has to be lifted first. */
-		constexpr double HardestBrake = .85, LiftedBrake = .56;
+		constexpr double HardestBrake = .65, LiftedBrake = .45;
 
 		struct FLaunch
 		{
@@ -146,7 +146,11 @@ namespace Rally
 		// The curve belongs to the racket. Help can only sharpen a topspin that is already there. A cut keeps its
 		// backspin and a flat hit stays flat, and both have to come down by pace and angle alone.
 		const double Rolling = FMath::Max(0., TopSpin(Struck.Velocity, Struck.Spin));
-		const double MostDip = FMath::Min(Tuning.DipLimit, Tuning.DipShare * Rolling) * FMath::Lerp(.35, 1., FMath::SmoothStep(.6, 1.45, ToNet));
+		// Past the most that is useful it goes the other way. The best players reach about 180 turns a second, and a low ball
+		// with more than 150 has less room at every speed, so a harder swing used to come out slower.
+		const double Spare = Tuning.UsefulSpin - Rolling;
+		const double MostDip = Spare < 0. ? Spare : FMath::Min(Spare,
+			FMath::Min(Tuning.DipLimit, Tuning.DipShare * Rolling) * FMath::Lerp(.35, 1., FMath::SmoothStep(.6, 1.45, ToNet)));
 		const auto Soft = [&](double Pace)
 		{
 			return ProbeShot(Apply(Struck, Direction, { Pace, Arc, Good.Heading }), Direction).NetClearance >= Tuning.NetMargin;

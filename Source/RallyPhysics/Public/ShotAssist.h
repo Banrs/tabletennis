@@ -12,13 +12,16 @@ namespace Rally
 	{
 		double ElevationLimit = FMath::DegreesToRadians(30.);
 		double HeadingLimit = FMath::DegreesToRadians(26.);
-		/** Natural log of a speed ratio, for taking pace off. */
-		double SpeedLimit = 0.9;
+		/** Natural log of a speed ratio, for taking pace off. Slowing a ball down costs little of the help,
+		 * so that a shot which had to be slowed still lands. */
+		double SpeedLimit = 1.3;
 		/** The same for adding pace to a soft touch. Raising the floor is cheap. */
 		double FloorLimit = 2.6;
 		/** Most topspin added to bring a fast ball down, rad/s, and as a share of the topspin the racket gave it. */
 		double DipLimit = 340.;
 		double DipShare = .15;
+		/** Topspin beyond this no longer helps a ball down, rad/s. It only bends a low one into the net. */
+		double UsefulSpin = 150. * UE_DOUBLE_TWO_PI;
 		double NetMargin = 0.035;
 		double EndMargin = 0.14;
 		double SideMargin = 0.09;

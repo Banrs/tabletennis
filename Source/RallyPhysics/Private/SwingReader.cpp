@@ -48,6 +48,7 @@ namespace Rally
 	{
 		MomentCount = 0;
 		Velocity = Offset = Blade = FVector::ZeroVector;
+		Busy = 0.;
 		TravelLine = FVector2D::ZeroVector;
 		FaceTravel = 0.;
 		Current = Candidate = {};
@@ -120,7 +121,10 @@ namespace Rally
 		StillFor = TurnRate < 0.25 && Sample.Acceleration.Size() < 0.04 ? StillFor + Step : 0.;
 		// Forgetting protects a quiet hand from drift. In the middle of a stroke it would only make a long swing read
 		// slower than a short one, and drift has no time to build up there.
-		const double Busy = FMath::Max(FMath::SmoothStep(.35, 1.2, Sample.Acceleration.Size()), FMath::SmoothStep(2., 6., TurnRate));
+		// At its fastest point a hand neither speeds up nor slows down, so a slow push looks quiet just when it matters.
+		// Stay busy for a moment after the last hard push.
+		const double Pushing = FMath::Max(FMath::SmoothStep(.20, .80, Sample.Acceleration.Size()), FMath::SmoothStep(2., 6., TurnRate));
+		Busy = FMath::Max(Pushing, Busy * FMath::Exp(-Step / Tuning.BusyMemory));
 		const double Memory = StillFor > 0.15 ? 0.045 : FMath::Lerp(Tuning.VelocityMemory, Tuning.StrokeMemory, Busy);
 		Velocity = (Velocity + 0.5 * (Acceleration + Next) * Step) * FMath::Exp(-Step / Memory);
 		Acceleration = Next;

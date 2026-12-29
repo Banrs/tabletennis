@@ -192,9 +192,15 @@ namespace Rally
 		// Nobody pushes the ball back for ever. As a rally goes on it swings harder, aims closer to the lines and
 		// misses more, so somebody wins the point.
 		const double Eager = FMath::SmoothStep(5., 18., double(Shots));
-		const double Hands = (bCasual ? 1.5 : bExpert ? .62 : 1.) * (1. + 1.1 * Eager);
-		const double Yaw = Phone::YawFor(-Lane, -At.Y) + Bell() * Hands * (.045 + .10 * Pressure);
-		const double Strength = bCasual ? .84 : bExpert ? 1.14 : 1.;
+		// These set how often people win, and they are a choice. A beginner should take most points from Casual and
+		// more than half from Club. The computer is made easier by its own mistakes, never by secret help for the player.
+		const double Hands = (bCasual ? 2.1 : bExpert ? .72 : 1.3) * (1. + 1.1 * Eager);
+		// The extra mistakes go long or into the net. Sent wide instead, they would make a beginner run for them.
+		const double Aim = (bCasual ? 1.1 : bExpert ? .62 : 1.) * (1. + 1.1 * Eager);
+		const double Yaw = Phone::YawFor(-Lane, -At.Y) + Bell() * Aim * (.045 + .10 * Pressure);
+		// The computer swings through the same curve as a phone. It holds back a little, so that the curve's
+		// help for an ordinary swing goes to the player.
+		const double Strength = bCasual ? .71 : bExpert ? .97 : .85;
 		const double Intent = Style == ERivalStyle::Attacker ? 1.085 : Style == ERivalStyle::Defender ? .90 : 1.;
 		const double Effort = Strength * Intent * Random.FRandRange(.90, 1.09) * (1. - .22 * Pressure) * (1. + .2 * Eager);
 		FSwing& Swing = Result.Swing;

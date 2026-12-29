@@ -86,7 +86,9 @@ namespace Rally
 		/** Seconds over which accelerometer drift is forgotten. */
 		double VelocityMemory = 0.45;
 		/** The same while the hand is clearly swinging. */
-		double StrokeMemory = 1.0;
+		double StrokeMemory = 1.2;
+		/** How long the hand still counts as swinging after its last hard push. */
+		double BusyMemory = .15;
 		double OffsetMemory = 0.18;
 		/** The sensor represents the centre of the grip. Distance to the virtual sweet spot, in metres. */
 		double Lever = Court::GripToBlade;
@@ -166,6 +168,7 @@ namespace Rally
 		double FaceTravel = 0.;
 		FSwing Current, Candidate;
 		double StillFor = 0., Peak = 0., CandidatePeak = 0., Travel = 0.;
+		double Busy = 0.;
 		double DrawDistance = 0., Retreat = 0.;
 		/** The last quarter of a second or so, in a ring. */
 		static constexpr int32 Kept = 32;

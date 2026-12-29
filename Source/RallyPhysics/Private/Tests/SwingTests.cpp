@@ -96,6 +96,36 @@ bool FRallyLineTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallySlowPushTest, "Rally.Swing.SlowPushKeepsItsSpeed", TestFlags)
+/** Beginners push slowly and without a backswing. At its fastest such a hand hardly accelerates, and must not be forgotten there. */
+bool FRallySlowPushTest::RunTest(const FString&)
+{
+	double Least = 1., Most = 0.;
+	for (double Speed : { 1.5, 2.5 })
+	for (double Seconds : { .3, .45, .6 })
+	{
+		FSwingReader Reader;
+		double Time = 1.;
+		for (int32 I = 0; I < 50; ++I) Reader.Add(Upright(Time += .01));
+		Reader.Recentre();
+		const int32 Samples = FMath::RoundToInt(Seconds / .01);
+		for (int32 I = 1; I <= Samples; ++I)
+		{
+			FPaddleSample S = Upright(Time += .01);
+			// Starts and ends at rest, fastest in the middle.
+			S.Acceleration = FVector(0., 0., -.5 * Speed * UE_DOUBLE_TWO_PI / Seconds * FMath::Sin(UE_DOUBLE_TWO_PI * I / Samples) / 9.81);
+			Reader.Add(S);
+		}
+		const double Share = Reader.Swing().Velocity.X / Speed;
+		Least = FMath::Min(Least, Share);
+		Most = FMath::Max(Most, Share);
+		TestEqual(TEXT("One push is one swing"), Reader.Swing().Id, 1);
+	}
+	AddInfo(FString::Printf(TEXT("A slow push reads %.0f to %.0f%% of its speed"), 100. * Least, 100. * Most));
+	TestTrue(TEXT("A slow push is read at nearly its full speed"), Least > .84 && Most < 1.05);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallyOpeningTest, "Rally.Swing.LowOpening", TestFlags)
 bool FRallyOpeningTest::RunTest(const FString&)
 {

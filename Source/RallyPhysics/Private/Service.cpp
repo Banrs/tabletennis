@@ -88,15 +88,18 @@ namespace Rally
 		const double BrushDown = .64 * Stroke.ServeBrushDown + .50 * FMath::Max(0., -Swing.Velocity.Z)
 			+ .26 * Cut * Velocity.Size2D();
 		const double Under = 42. + 335. * FMath::Tanh(.181 * BrushDown);
-		const double Top = FMath::Lerp(19. + 58. * Pressure + 32. * Velocity.Z, -Under, Cut);
+		// A pushed serve is nearly flat. One that is driven has topspin, or it could not come down in time: 15 to 25
+		// turns a second. Good players put about 45 on a serve.
+		const double Top = FMath::Lerp(30. + 110. * FMath::Sqrt(Pressure) + 32. * Velocity.Z, -Under, Cut);
 		const double Side = -249. * FMath::Tanh(Velocity.Y * Direction * .252);
 		const double Turn = FMath::Atan2(Across - Incoming.Position.Y, Depth - Direction * Incoming.Position.X)
 			- Direction * Side * .00039;
 		const FVector Forward(Direction * FMath::Cos(Turn), FMath::Sin(Turn), 0.);
 		const FVector Spin = (FVector::UpVector ^ Forward) * Top + FVector::UpVector * Side;
-		// Off a low toss a serve either drops softly over the net or drives low across it. No legal
-		// one exists at the speeds between. The hand decides which. The height of the toss must not,
-		// so the other kind is only played when this one cannot land.
+		// Met low, a serve either drops softly over the net or drives low across it, because between them no
+		// legal one is left. Below 15 cm that takes away 4 to 5 m/s even with topspin, and below 25 cm 4 to 6 without.
+		// The hand decides which. The height of the toss must not, so the other kind is only played when this
+		// one cannot land. Topspin closes the gap from about 25 cm up, and the speed rises evenly there.
 		const double Between = FMath::Lerp(5., 4.7, Cut);
 		FBallState Best = Incoming;
 		double BestCost = TNumericLimits<double>::Max();

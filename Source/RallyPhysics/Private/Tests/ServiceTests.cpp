@@ -122,6 +122,32 @@ namespace Rally
 		return true;
 	}
 
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceSmoothTest, "Rally.Physics.ServeSpeedRisesEvenly",
+		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	bool FServiceSmoothTest::RunTest(const FString&)
+	{
+		// Met low, no legal serve is left between a soft one and a driven one. From about 26 cm up there is one at every speed.
+		double Step = 0.;
+		for (double Height : { .26, .30 })
+		{
+			double Last = 0.;
+			for (double Hand = 1.2; Hand < 4.05; Hand += .1)
+			{
+				FSwing S;
+				S.bForehand = true;
+				S.Face = FVector::ForwardVector;
+				S.Velocity = FVector(Hand, 0., 0.);
+				const FBallState Toss{ FVector(-1.505, -.525, Height), FVector(0., 0., -2.2) };
+				const double Speed = AssistServe(Toss, S, PlanServe(Toss, S, 1., true), 1.).Velocity.Size();
+				if (Last > 0.) Step = FMath::Max(Step, Speed - Last);
+				Last = Speed;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("A tenth of a metre a second more in the hand adds at most %.2f m/s"), Step));
+		TestTrue(TEXT("There is no jump between a soft serve and a driven one"), Step < .6);
+		return true;
+	}
+
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceBrushTest, "Rally.Physics.ServeBrush",
 		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 	bool FServiceBrushTest::RunTest(const FString&)

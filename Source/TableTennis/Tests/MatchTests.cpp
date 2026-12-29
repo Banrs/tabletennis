@@ -197,7 +197,13 @@ bool FRallyRivalTest::RunTest(const FString&)
 		}
 		TestTrue(TEXT("Each level adds a clear challenge"), Series[0].Won > Series[1].Won + 9 && Series[1].Won > Series[2].Won + 9);
 		TestTrue(TEXT("The better opponent uses more of the table"), Series[2].Wide * Series[0].Feeds > 2 * Series[0].Wide * Series[2].Feeds);
-		if (!Skill) TestTrue(TEXT("A novice can compete on Casual"), Series[0].Won * 5 >= Points * 2);
+		if (!Skill)
+		{
+			// A choice, not a measurement: beginners should win much more than they lose on Casual, and most points on Club.
+			TestTrue(TEXT("A novice wins clearly on Casual"), Series[0].Won * 5 >= Points * 3);
+			TestTrue(TEXT("A novice wins more than half on Club"), Series[1].Won * 2 > Points);
+			TestTrue(TEXT("A novice still gets points from Expert"), Series[2].Won * 10 >= Points * 3);
+		}
 		else TestTrue(TEXT("An experienced player can compete on Expert"), Series[2].Won * 4 >= Points);
 	}
 	return true;
