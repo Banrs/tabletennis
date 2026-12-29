@@ -50,7 +50,7 @@ The fade matters. Without it, shots of 72 to 86 km/h came back 48% of the time i
 
 ### Direction comes just before the peak
 
-A phone has no weight at the end of a handle, so the hand starts to wrap round before it is fastest. Taking the direction at the peak sent backhand slices far to the side and off the table. The [swing reader](../../Source/RallyPhysics/Public/SwingReader.h) now takes the line and the face at about 88% of the peak speed on the way up, and the power from the peak itself. No study was found that gives this share. [Bańkosz and Winiarski](https://pmc.ncbi.nlm.nih.gov/articles/PMC7675628) report the highest racket speed at about the moment of impact with a real racket.
+A phone has no weight at the end of a handle, so the hand starts to wrap round before it is fastest. Taking the direction at the peak sent backhand slices far to the side and off the table. The [swing reader](../../Source/RallyPhysics/Public/SwingReader.h) now takes the line and the face at about 88% of the peak speed on the way up, and the power from the peak itself. No study was found that gives this share. [Bańkosz and Winiarski](https://pmc.ncbi.nlm.nih.gov/articles/PMC5950751/) report the highest racket speed at about the moment of impact with a real racket, with contact 0.01 s before it on average in most strokes.
 
 | Simulated strokes that land | Before | Now |
 | --- | ---: | ---: |
@@ -78,6 +78,28 @@ The recordings do not support reading a player's footwork from the phone. While 
 ### The drawn paddle
 
 Four 20-second games with recorded swings compare the drawn paddle with the phone. While waiting, the rubber was a median of 23° to 42° off and is now exact. The handle was 40° to 43° off and is now 23° to 32°, which is as far as the drawn wrist can bend. At contact the paddle turns a median of 26° away from the phone to meet the ball and is back within 9° after 0.15 seconds. When the peak of a swing arrives much earlier than forecast, the arm has a single frame to reach the ball. The arm now eases into every change of plan and all of that easing has run out by contact. On the same recordings the elbow leaves a smooth path by more than 1 cm 8.5 times a second instead of 18, its worst frame is 7.5 cm instead of 13, and the racket meets the ball within about 1 cm on all 36 hits.
+
+## The racket decides, December 29
+
+A review looked for places where the help or the presentation overruled the swing. All numbers here come from simulated swings and seeded games in a Linux build of the match and physics code. The recordings were not available, and nothing here has been run in Unreal or with a phone.
+
+| Check | Before | Now |
+| --- | ---: | ---: |
+| Cuts that leave as topspin, incoming topspin of 60 to 210 rad/s | 8% | 0% |
+| The same, 250 to 400 rad/s | 34% | 8% |
+| The same, 400 to 550 rad/s | 68% | 29% |
+| Random swings given more than 10 rev/s of topspin by the help | 17.6% | 10.0% |
+| Drawn serve racket against the ball it served, mean difference | 5.0 m/s | 0.1 m/s |
+| Gravity on a dead ball, share of real | 0.40 | 1.00 |
+| Topspin of a swing 0.24 s early | 76 rev/s | 31 rev/s |
+| Hand speed read from a 0.60 s stroke without a backswing, true 5.10 m/s | 3.77 m/s | 4.37 m/s |
+| Random swings that land | 99.9% | 97.4% |
+
+- What is left of the cuts turning to topspin comes from the rubber alone. A slow cut cannot reverse a heavy loop.
+- The spin and the landing of an early swing come from the loss of racket speed after the peak. With only that loss turned off, a swing 0.24 s early leaves at 10.6 m/s with 51 rev/s and lands 84% of the time. With it, 9.7 m/s, 31 rev/s and 96%. Most of the drop in pace of a slightly early swing was there before and comes from the help spending itself on the timing. No study was found that gives the speed of a racket after contact, so the 0.055 and 0.22 s limits are choices.
+- The feet push off at 10 m/s² instead of 15. Tennis players peak at [4.7 to 4.8 m/s² sideways](https://itpa-tennis.org/itpa-blog/lateral-acceleration-djokovic-nadal-and-on-court-training-part-1). No figure for table tennis was found. All 819 stretched balls in the check are still reached and returned.
+- Beginners win fewer points than before: 59% against Casual, 37% against Club and 23% against Expert, from 65, 51 and 31% in the same games. That is close to the 60, 40 and 22% of December 22.
+- Serves still jump from about 4 to 7 m/s as the hand speeds up, for the reason given under [Serves](#serves). Strokes as long as 0.90 s are still misread.
 
 ## What changed in the recordings
 

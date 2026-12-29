@@ -20,7 +20,7 @@ The return cue runs for the first two points and throughout practice. Settings c
 
 ### Returning the ball
 
-For a normal drive, try starting forward when the brackets turn gold. The brackets predict a comfortable contact. You can start sooner to take the ball on the rise after its first bounce, or wait for it to descend. A sustained backswing makes space behind the table. A quick wrist turn leaves the feet free to step in.
+For a normal drive, try starting forward when the brackets turn gold. Timing matters: a swing that is over before the ball arrives still gets it back, but slower and with less spin, and **EARLY** appears where you hit it. Swing level for a fast, flat ball and upward for topspin. The brackets predict a comfortable contact. You can start sooner to take the ball on the rise after its first bounce, or wait for it to descend. A sustained backswing makes space behind the table. A quick wrist turn leaves the feet free to step in.
 
 **Backspin practice** gives you one return per serve. Draw the phone down and back as **Get low** appears. When the cue turns gold, brush steeply up with some forward travel. Keep the face close to vertical or slightly closed. The player sinks through the knees and lifts the racket from below the ball.
 
