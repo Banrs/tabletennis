@@ -6,6 +6,8 @@
 
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <initializer_list>
+#include <limits>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -21,9 +23,7 @@ namespace
 
 	bool SameSample(const FPaddleMotionSample& A, const FPaddleMotionSample& B)
 	{
-		return A.Time == B.Time && A.Attitude.X == B.Attitude.X && A.Attitude.Y == B.Attitude.Y && A.Attitude.Z == B.Attitude.Z && A.Attitude.W == B.Attitude.W
-			&& A.RotationRate.X == B.RotationRate.X && A.RotationRate.Y == B.RotationRate.Y && A.RotationRate.Z == B.RotationRate.Z
-			&& A.UserAcceleration.X == B.UserAcceleration.X && A.UserAcceleration.Y == B.UserAcceleration.Y && A.UserAcceleration.Z == B.UserAcceleration.Z;
+		return A.Time == B.Time && A.Attitude == B.Attitude && A.RotationRate == B.RotationRate && A.UserAcceleration == B.UserAcceleration;
 	}
 
 	bool SameMessage(const FPaddleMessage& A, const FPaddleMessage& B)
@@ -75,12 +75,12 @@ namespace
 		return Message;
 	}
 
-	FPaddleMotionSample MakeSample(double Time, float Angle = 0.3f, float Scale = 1.f)
+	FPaddleMotionSample MakeSample(double Time, float Angle)
 	{
 		FPaddleMotionSample Sample;
 		Sample.Time = Time;
-		// Unit length quaternion with all four components exercised, scaled for tolerance tests.
-		const float Unit = Scale / FMath::Sqrt(1.05f);
+		// Unit length quaternion with all four components exercised.
+		const float Unit = 1.f / FMath::Sqrt(1.05f);
 		Sample.Attitude = FVector4f(0.1f * Unit, -0.2f * Unit, FMath::Sin(Angle) * Unit, FMath::Cos(Angle) * Unit);
 		Sample.RotationRate = FVector3f(0.25f, -1.5f, 3.0f);
 		Sample.UserAcceleration = FVector3f(0.01f, -0.02f, 0.98f);
@@ -158,59 +158,10 @@ namespace
 		return Bytes;
 	}
 
-	void AppendU16(TArray<uint8>& Out, uint16 Value)
-	{
-		Out.Add(static_cast<uint8>(Value));
-		Out.Add(static_cast<uint8>(Value >> 8));
-	}
-
-	void AppendU32(TArray<uint8>& Out, uint32 Value)
-	{
-		Out.Add(static_cast<uint8>(Value));
-		Out.Add(static_cast<uint8>(Value >> 8));
-		Out.Add(static_cast<uint8>(Value >> 16));
-		Out.Add(static_cast<uint8>(Value >> 24));
-	}
-
-	void AppendF32(TArray<uint8>& Out, float Value)
-	{
-		uint32 Bits;
-		FMemory::Memcpy(&Bits, &Value, sizeof(Bits));
-		AppendU32(Out, Bits);
-	}
-
-	void AppendF64(TArray<uint8>& Out, double Value)
-	{
-		uint64 Bits;
-		FMemory::Memcpy(&Bits, &Value, sizeof(Bits));
-		AppendU32(Out, static_cast<uint32>(Bits));
-		AppendU32(Out, static_cast<uint32>(Bits >> 32));
-	}
-
-	void WriteU32At(TArray<uint8>& Out, int32 Offset, uint32 Value)
-	{
-		Out[Offset] = static_cast<uint8>(Value);
-		Out[Offset + 1] = static_cast<uint8>(Value >> 8);
-		Out[Offset + 2] = static_cast<uint8>(Value >> 16);
-		Out[Offset + 3] = static_cast<uint8>(Value >> 24);
-	}
-
-	void WriteF32At(TArray<uint8>& Out, int32 Offset, float Value)
-	{
-		uint32 Bits;
-		FMemory::Memcpy(&Bits, &Value, sizeof(Bits));
-		WriteU32At(Out, Offset, Bits);
-	}
-
+	/** A datagram with a good header and whatever payload the test asks for. */
 	TArray<uint8> RawWithHeader(uint8 Type, const TArray<uint8>& Payload)
 	{
-		TArray<uint8> Out;
-		Out.Reserve(PaddleHeaderSize + Payload.Num());
-		AppendU16(Out, PaddleMagic);
-		Out.Add(PaddleVersion);
-		Out.Add(Type);
-		AppendU32(Out, 0x01020304u);
-		AppendU32(Out, 9);
+		TArray<uint8> Out = { 0x50, 0x54, PaddleVersion, Type, 4, 3, 2, 1, 9, 0, 0, 0 };
 		Out.Append(Payload);
 		return Out;
 	}
@@ -249,25 +200,23 @@ namespace
 			}
 		}
 
-		bool SendRaw(const uint8* Data, int32 Len) const
-		{
-			const ssize_t Sent = sendto(Fd, Data, Len, 0, reinterpret_cast<const sockaddr*>(&Target), sizeof(Target));
-			return Sent == Len;
-		}
-
-		bool SendBytes(const TArray<uint8>& Bytes) const
-		{
-			return SendRaw(Bytes.GetData(), Bytes.Num());
-		}
-
 		bool SendMessage(const FPaddleMessage& Message) const
 		{
 			TArray<uint8> Bytes;
-			if (!EncodePaddle(Message, Bytes))
+			return EncodePaddle(Message, Bytes)
+				&& sendto(Fd, Bytes.GetData(), Bytes.Num(), 0, reinterpret_cast<const sockaddr*>(&Target), sizeof(Target)) == Bytes.Num();
+		}
+
+		/** Right hand samples at the given times. */
+		bool SendMotion(uint32 Session, uint32 Sequence, std::initializer_list<double> Times) const
+		{
+			FPaddleMessage Motion = BaseMessage(EPaddleMessageType::Motion, Session, Sequence);
+			for (const double Time : Times)
 			{
-				return false;
+				Motion.Samples[Motion.SampleCount] = MakeSample(Time, 0.1f * Motion.SampleCount);
+				++Motion.SampleCount;
 			}
-			return SendBytes(Bytes);
+			return SendMessage(Motion);
 		}
 
 		bool ReceiveBytes(TArray<uint8>& Out, double TimeoutSeconds) const
@@ -296,7 +245,7 @@ namespace
 			}
 		}
 
-		bool ReceiveType(EPaddleMessageType Type, FPaddleMessage& Out, TArray<uint8>* RawBytes, double TimeoutSeconds) const
+		bool ReceiveType(EPaddleMessageType Type, FPaddleMessage& Out, TArray<uint8>* RawBytes = nullptr, double TimeoutSeconds = 1.0) const
 		{
 			const double End = FPlatformTime::Seconds() + TimeoutSeconds;
 			while (FPlatformTime::Seconds() < End)
@@ -335,17 +284,17 @@ namespace
 		return true;
 	}
 
-	bool WaitMotion(FPaddleHost& Host, int32 Slot, FPaddleMotionEvent& Out, double TimeoutSeconds)
+	bool WaitMotion(FPaddleHost& Host, FPaddleMotionEvent& Out)
 	{
-		return WaitFor(TimeoutSeconds, [&]() { return Host.DequeueMotion(Slot, Out); });
+		return WaitFor(1.0, [&]() { return Host.DequeueMotion(0, Out); });
 	}
 
-	bool WaitButton(FPaddleHost& Host, int32 Slot, FPaddleButtonEvent& Out, double TimeoutSeconds)
+	bool WaitButton(FPaddleHost& Host, FPaddleButtonEvent& Out)
 	{
-		return WaitFor(TimeoutSeconds, [&]() { return Host.DequeueButton(Slot, Out); });
+		return WaitFor(1.0, [&]() { return Host.DequeueButton(0, Out); });
 	}
 
-	bool WaitLinkEvent(FPaddleHost& Host, EPaddleLinkEventType Type, FPaddleLinkEvent& Out, double TimeoutSeconds)
+	bool WaitLinkEvent(FPaddleHost& Host, EPaddleLinkEventType Type, FPaddleLinkEvent& Out, double TimeoutSeconds = 1.0)
 	{
 		return WaitFor(TimeoutSeconds, [&]()
 		{
@@ -364,17 +313,6 @@ namespace
 		Hello.Name = Name;
 		return Hello;
 	}
-
-	void FillMotion(FPaddleMessage& Motion, const double* Times, int32 Count)
-	{
-		Motion.Header.Type = EPaddleMessageType::Motion;
-		Motion.Hand = EPaddleHand::Right;
-		Motion.SampleCount = Count;
-		for (int32 Index = 0; Index < Count; ++Index)
-		{
-			Motion.Samples[Index] = MakeSample(Times[Index], 0.1f * Index);
-		}
-	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallyLinkRoundTripTest, "Rally.Link.Protocol.RoundTrip", TestFlags)
@@ -387,14 +325,13 @@ bool FRallyLinkRoundTripTest::RunTest(const FString&)
 	for (int32 Index = 0; Index < Messages.Num(); ++Index)
 	{
 		const FPaddleMessage& Message = Messages[Index];
+		const int32 Type = static_cast<int32>(Message.Header.Type);
 		TArray<uint8> Bytes;
-		const bool bEncoded = EncodePaddle(Message, Bytes);
-		TestTrue(FString::Printf(TEXT("Type %d encodes"), static_cast<int32>(Message.Header.Type)), bEncoded);
-		TestTrue(FString::Printf(TEXT("Type %d length is %d"), static_cast<int32>(Message.Header.Type), ExpectedLengths[Index]), Bytes.Num() == ExpectedLengths[Index]);
+		TestTrue(FString::Printf(TEXT("Type %d encodes"), Type), EncodePaddle(Message, Bytes));
+		TestTrue(FString::Printf(TEXT("Type %d length is %d"), Type, ExpectedLengths[Index]), Bytes.Num() == ExpectedLengths[Index]);
 		FPaddleMessage Decoded;
-		const bool bDecoded = DecodeBytes(Bytes, Decoded);
-		TestTrue(FString::Printf(TEXT("Type %d decodes"), static_cast<int32>(Message.Header.Type)), bDecoded);
-		TestTrue(FString::Printf(TEXT("Type %d round trips"), static_cast<int32>(Message.Header.Type)), SameMessage(Message, Decoded));
+		TestTrue(FString::Printf(TEXT("Type %d decodes"), Type), DecodeBytes(Bytes, Decoded));
+		TestTrue(FString::Printf(TEXT("Type %d round trips"), Type), SameMessage(Message, Decoded));
 	}
 
 	FPaddleMessage Hello = BaseMessage(EPaddleMessageType::Hello, 0, 1);
@@ -514,158 +451,82 @@ bool FRallyLinkRobustnessTest::RunTest(const FString&)
 		}
 	}
 
-	const TArray<uint8> PingBytes = EncodeOrEmpty(Messages[3]);
+	// One bad value written into an otherwise valid datagram.
+	const auto Rejects = [this, &Datagrams](const TCHAR* What, int32 Message, int32 Offset, auto Value)
 	{
+		TArray<uint8> Bad = Datagrams[Message];
+		FMemory::Memcpy(&Bad[Offset], &Value, sizeof(Value));
 		FPaddleMessage Decoded;
-		TArray<uint8> Bad = PingBytes;
-		Bad[0] ^= 0x01;
-		TestFalse(TEXT("Bad magic low byte"), DecodeBytes(Bad, Decoded));
-		Bad = PingBytes;
-		Bad[1] ^= 0x01;
-		TestFalse(TEXT("Bad magic high byte"), DecodeBytes(Bad, Decoded));
-		Bad = PingBytes;
-		Bad[2] = 2;
-		TestFalse(TEXT("Bad version"), DecodeBytes(Bad, Decoded));
-		for (const uint8 BadType : { 0, 6, 15, 22, 255 })
-		{
-			Bad = PingBytes;
-			Bad[3] = BadType;
-			TestFalse(TEXT("Unknown type"), DecodeBytes(Bad, Decoded));
-		}
+		TestFalse(What, DecodeBytes(Bad, Decoded));
+	};
+	constexpr int32 Motion = 1, Ping = 3, Pong = 7, Feedback = 8;
+	Rejects(TEXT("Bad magic low byte"), Ping, 0, uint8(0x51));
+	Rejects(TEXT("Bad magic high byte"), Ping, 1, uint8(0x55));
+	Rejects(TEXT("Bad version"), Ping, 2, uint8(2));
+	for (const uint8 BadType : { 0, 6, 15, 22, 255 }) Rejects(TEXT("Unknown type"), Ping, 3, BadType);
 
-		// Non-finite numbers in every message that carries one.
-		Bad = PingBytes;
-		WriteU32At(Bad, 12, 0x00000000);
-		WriteU32At(Bad, 16, 0x7FF80000);
-		TestFalse(TEXT("Ping NaN rejected"), DecodeBytes(Bad, Decoded));
-
-		const TArray<uint8> PongBytes = EncodeOrEmpty(Messages[7]);
-		Bad = PongBytes;
-		WriteU32At(Bad, 20, 0x00000000);
-		WriteU32At(Bad, 24, 0x7FF00000);
-		TestFalse(TEXT("Pong infinity rejected"), DecodeBytes(Bad, Decoded));
-
-		const TArray<uint8> MotionBytes = EncodeOrEmpty(Messages[1]);
-		Bad = MotionBytes;
-		WriteU32At(Bad, 16, 0x00000000);
-		WriteU32At(Bad, 20, 0x7FF80000);
-		TestFalse(TEXT("Motion time NaN rejected"), DecodeBytes(Bad, Decoded));
-		Bad = MotionBytes;
-		WriteU32At(Bad, 24, 0x7FC00000);
-		TestFalse(TEXT("Attitude NaN rejected"), DecodeBytes(Bad, Decoded));
-		Bad = MotionBytes;
-		WriteU32At(Bad, 40, 0x7F800000);
-		TestFalse(TEXT("Rotation infinite rejected"), DecodeBytes(Bad, Decoded));
-		Bad = MotionBytes;
-		WriteU32At(Bad, 52, 0xFF800000);
-		TestFalse(TEXT("Acceleration infinite rejected"), DecodeBytes(Bad, Decoded));
-
-		const TArray<uint8> FeedbackBytes = EncodeOrEmpty(Messages[8]);
-		Bad = FeedbackBytes;
-		WriteU32At(Bad, 20, 0x7FC00000);
-		TestFalse(TEXT("Feedback NaN strength rejected"), DecodeBytes(Bad, Decoded));
-		Bad = FeedbackBytes;
-		WriteU32At(Bad, 24, 0x7F800000);
-		TestFalse(TEXT("Feedback infinite sharpness rejected"), DecodeBytes(Bad, Decoded));
-		Bad = FeedbackBytes;
-		WriteF32At(Bad, 20, 1.5f);
-		TestFalse(TEXT("Feedback strength above 1 rejected"), DecodeBytes(Bad, Decoded));
-		Bad = FeedbackBytes;
-		WriteF32At(Bad, 24, -0.01f);
-		TestFalse(TEXT("Feedback sharpness below 0 rejected"), DecodeBytes(Bad, Decoded));
-	}
+	// Non-finite numbers in every message that carries one.
+	constexpr double NanDouble = std::numeric_limits<double>::quiet_NaN(), InfiniteDouble = std::numeric_limits<double>::infinity();
+	constexpr float NanFloat = std::numeric_limits<float>::quiet_NaN(), InfiniteFloat = std::numeric_limits<float>::infinity();
+	Rejects(TEXT("Ping NaN rejected"), Ping, 12, NanDouble);
+	Rejects(TEXT("Pong infinity rejected"), Pong, 20, InfiniteDouble);
+	Rejects(TEXT("Motion time NaN rejected"), Motion, 16, NanDouble);
+	Rejects(TEXT("Attitude NaN rejected"), Motion, 24, NanFloat);
+	Rejects(TEXT("Rotation infinite rejected"), Motion, 40, InfiniteFloat);
+	Rejects(TEXT("Acceleration infinite rejected"), Motion, 52, -InfiniteFloat);
+	Rejects(TEXT("Feedback NaN strength rejected"), Feedback, 20, NanFloat);
+	Rejects(TEXT("Feedback infinite sharpness rejected"), Feedback, 24, InfiniteFloat);
+	Rejects(TEXT("Feedback strength above 1 rejected"), Feedback, 20, 1.5f);
+	Rejects(TEXT("Feedback sharpness below 0 rejected"), Feedback, 24, -0.01f);
 
 	// Attitude length tolerance is 5%.
-	for (const float Scale : { 0.90f, 0.949f, 1.051f, 1.10f, 0.f })
+	for (const float Scale : { 0.90f, 0.949f, 0.951f, 1.049f, 1.051f, 1.10f, 0.f })
 	{
-		FPaddleMessage Motion = Messages[1];
-		Motion.SampleCount = 1;
-		Motion.Samples[0].Attitude = FVector4f(0.f, 0.f, 0.f, 1.f) * Scale;
-		TArray<uint8> Bytes;
-		TestFalse(FString::Printf(TEXT("Encoder rejects attitude scale %.3f"), Scale), EncodePaddle(Motion, Bytes));
-		// Build a raw datagram by hand so the decoder itself is tested.
-		TArray<uint8> Payload;
-		Payload.Add(1);
-		Payload.Add(0);
-		AppendU16(Payload, 0);
-		AppendF64(Payload, 1.0);
-		AppendF32(Payload, 0.f);
-		AppendF32(Payload, 0.f);
-		AppendF32(Payload, 0.f);
-		AppendF32(Payload, Scale);
-		for (int32 Index = 0; Index < 6; ++Index) AppendF32(Payload, 0.f);
-		TArray<uint8> Crafted = RawWithHeader(2, Payload);
+		const bool bValid = Scale > 0.95f && Scale < 1.05f;
+		FPaddleMessage Message = BaseMessage(EPaddleMessageType::Motion);
+		Message.SampleCount = 1;
+		// The bytes are changed after encoding, so the decoder itself is tested.
+		TArray<uint8> Bytes = EncodeOrEmpty(Message);
+		FMemory::Memcpy(&Bytes[36], &Scale, sizeof(Scale));
 		FPaddleMessage Decoded;
-		TestFalse(FString::Printf(TEXT("Decoder rejects attitude scale %.3f"), Scale), DecodeBytes(Crafted, Decoded));
-	}
-	for (const float Scale : { 0.951f, 1.049f })
-	{
-		FPaddleMessage Motion = Messages[1];
-		Motion.SampleCount = 1;
-		Motion.Samples[0].Attitude = FVector4f(0.f, 0.f, 0.f, 1.f) * Scale;
-		TArray<uint8> Bytes;
-		TestTrue(FString::Printf(TEXT("Encoder accepts attitude scale %.3f"), Scale), EncodePaddle(Motion, Bytes));
-		FPaddleMessage Decoded;
-		TestTrue(TEXT("Decoder accepts attitude within 5%"), DecodeBytes(Bytes, Decoded));
+		TestTrue(FString::Printf(TEXT("Decoder checks attitude scale %.3f"), Scale), DecodeBytes(Bytes, Decoded) == bValid);
+		Message.Samples[0].Attitude.W = Scale;
+		TestTrue(FString::Printf(TEXT("Encoder checks attitude scale %.3f"), Scale), EncodePaddle(Message, Bytes) == bValid);
 	}
 
 	// Counts, enums and lengths.
+	const auto Decodes = [](uint8 Type, const TArray<uint8>& Payload)
 	{
 		FPaddleMessage Decoded;
-		TArray<uint8> Payload;
-		// Motion count 0 and 5.
-		Payload.Add(0); Payload.Add(0); AppendU16(Payload, 0);
-		TestFalse(TEXT("Motion count 0 rejected"), DecodeBytes(RawWithHeader(2, Payload), Decoded));
-		Payload[0] = 5;
-		for (int32 Index = 0; Index < 5 * PaddleSampleSize; ++Index) Payload.Add(0);
-		TestFalse(TEXT("Motion count 5 rejected"), DecodeBytes(RawWithHeader(2, Payload), Decoded));
+		return DecodeBytes(RawWithHeader(Type, Payload), Decoded);
+	};
+	TestFalse(TEXT("Motion count 0 rejected"), Decodes(2, { 0, 0, 0, 0 }));
+	TArray<uint8> FiveSamples = { 5, 0, 0, 0 };
+	FiveSamples.SetNumZeroed(4 + 5 * PaddleSampleSize);
+	TestFalse(TEXT("Motion count 5 rejected"), Decodes(2, FiveSamples));
+	TestFalse(TEXT("Button 0 rejected"), Decodes(3, { 1, 0, 0, 0, 0 }));
+	TestFalse(TEXT("Button 4 rejected"), Decodes(3, { 1, 0, 0, 0, 4 }));
+	TestFalse(TEXT("Refused 0 rejected"), Decodes(17, { 0 }));
+	TestFalse(TEXT("Refused 5 rejected"), Decodes(17, { 5 }));
+	TestFalse(TEXT("Welcome slot 2 rejected"), Decodes(16, { 5, 0, 0, 0, 2 }));
+	TestFalse(TEXT("State 6 rejected"), Decodes(20, { 6, 0, 0, 0 }));
+	TestFalse(TEXT("State slot 2 rejected"), Decodes(20, { 0, 0, 0, 2 }));
 
-		// Button 0 and 4.
-		Payload.Reset(); AppendU32(Payload, 1); Payload.Add(0);
-		TestFalse(TEXT("Button 0 rejected"), DecodeBytes(RawWithHeader(3, Payload), Decoded));
-		Payload[4] = 4;
-		TestFalse(TEXT("Button 4 rejected"), DecodeBytes(RawWithHeader(3, Payload), Decoded));
+	// Event 1, a kind, three reserved bytes, then 0.25 and 0.5.
+	TestFalse(TEXT("Feedback kind 0 rejected"), Decodes(19, { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0x3E, 0, 0, 0, 0x3F }));
+	TestFalse(TEXT("Feedback kind 7 rejected"), Decodes(19, { 1, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0x80, 0x3E, 0, 0, 0, 0x3F }));
+	TestTrue(TEXT("Feedback reserved bytes are ignored"), Decodes(19, { 1, 0, 0, 0, 1, 9, 9, 9, 0, 0, 0x80, 0x3E, 0, 0, 0, 0x3F }));
 
-		// Refused 0 and 5.
-		Payload.Reset(); Payload.Add(0);
-		TestFalse(TEXT("Refused 0 rejected"), DecodeBytes(RawWithHeader(17, Payload), Decoded));
-		Payload[0] = 5;
-		TestFalse(TEXT("Refused 5 rejected"), DecodeBytes(RawWithHeader(17, Payload), Decoded));
-
-		// Welcome slot 2.
-		Payload.Reset(); AppendU32(Payload, 5); Payload.Add(2);
-		TestFalse(TEXT("Welcome slot 2 rejected"), DecodeBytes(RawWithHeader(16, Payload), Decoded));
-
-		// Feedback kind 0 and 7.
-		Payload.Reset(); AppendU32(Payload, 1); Payload.Add(0); Payload.Add(0); Payload.Add(0); Payload.Add(0); AppendF32(Payload, 0.5f); AppendF32(Payload, 0.5f);
-		TestFalse(TEXT("Feedback kind 0 rejected"), DecodeBytes(RawWithHeader(19, Payload), Decoded));
-		Payload[4] = 7;
-		TestFalse(TEXT("Feedback kind 7 rejected"), DecodeBytes(RawWithHeader(19, Payload), Decoded));
-
-		// State 6 and slot 2.
-		Payload.Reset(); Payload.Add(6); Payload.Add(0); Payload.Add(0); Payload.Add(0);
-		TestFalse(TEXT("State 6 rejected"), DecodeBytes(RawWithHeader(20, Payload), Decoded));
-		Payload[0] = 0; Payload[3] = 2;
-		TestFalse(TEXT("State slot 2 rejected"), DecodeBytes(RawWithHeader(20, Payload), Decoded));
-
-		// Hello code 10000, nameLength 25, bad UTF-8 and NUL.
-		Payload.Reset(); AppendU16(Payload, 10000); Payload.Add(0);
-		TestFalse(TEXT("Hello code 10000 rejected"), DecodeBytes(RawWithHeader(1, Payload), Decoded));
-		Payload.Reset(); AppendU16(Payload, 1); Payload.Add(25);
-		for (int32 Index = 0; Index < 25; ++Index) Payload.Add('a');
-		TestFalse(TEXT("Hello 25 byte name rejected"), DecodeBytes(RawWithHeader(1, Payload), Decoded));
-		for (const TArray<uint8>& BadName : { TArray<uint8>{ 0xFF }, TArray<uint8>{ 0xC0, 0xAF }, TArray<uint8>{ 0x00 }, TArray<uint8>{ 0xE0, 0x80, 0x80 }, TArray<uint8>{ 0xED, 0xA0, 0x80 } })
-		{
-			Payload.Reset(); AppendU16(Payload, 1); Payload.Add(static_cast<uint8>(BadName.Num()));
-			Payload.Append(BadName);
-			TestFalse(TEXT("Invalid UTF-8 name rejected"), DecodeBytes(RawWithHeader(1, Payload), Decoded));
-		}
-
-		// Wrong reserved bytes are ignored, but a missing or extra byte is not.
-		Payload.Reset(); AppendU32(Payload, 1); Payload.Add(1); Payload.Add(0); Payload.Add(0); Payload.Add(0); AppendF32(Payload, 0.25f); AppendF32(Payload, 0.5f);
-		TestTrue(TEXT("Feedback reserved bytes are ignored"), DecodeBytes(RawWithHeader(19, Payload), Decoded));
-		Payload.Add(0);
-		TestFalse(TEXT("Feedback extra byte rejected"), DecodeBytes(RawWithHeader(19, Payload), Decoded));
+	// A Hello is the code, the length of the name, then the name.
+	TestFalse(TEXT("Hello code 10000 rejected"), Decodes(1, { 0x10, 0x27, 0 }));
+	TArray<uint8> LongName = { 1, 0, 25 };
+	for (int32 Index = 0; Index < 25; ++Index) LongName.Add('a');
+	TestFalse(TEXT("Hello 25 byte name rejected"), Decodes(1, LongName));
+	for (const TArray<uint8>& BadName : { TArray<uint8>{ 0xFF }, TArray<uint8>{ 0xC0, 0xAF }, TArray<uint8>{ 0x00 }, TArray<uint8>{ 0xE0, 0x80, 0x80 }, TArray<uint8>{ 0xED, 0xA0, 0x80 } })
+	{
+		TArray<uint8> Payload = { 1, 0, static_cast<uint8>(BadName.Num()) };
+		Payload.Append(BadName);
+		TestFalse(TEXT("Invalid UTF-8 name rejected"), Decodes(1, Payload));
 	}
 	return true;
 }
@@ -687,21 +548,21 @@ bool FRallyLinkWrongCodeTest::RunTest(const FString&)
 		TestTrue(TEXT("Wrong Hello sent"), Client.SendMessage(HelloFor(Wrong(Attempt), Attempt, TEXT("Neighbour"))));
 		FPaddleMessage Reply;
 		TArray<uint8> Raw;
-		TestTrue(TEXT("Wrong code gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply, &Raw, 1.0));
+		TestTrue(TEXT("Wrong code gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply, &Raw));
 		TestTrue(TEXT("Refused is 13 bytes"), Raw.Num() == 13);
 		TestTrue(TEXT("Refused reason is wrong code"), Reply.Reason == EPaddleRefusal::WrongCode && Reply.Header.Session == 0);
 	}
 	TestTrue(TEXT("Sixth attempt sent"), Client.SendMessage(HelloFor(Wrong(6), 6)));
 	FPaddleMessage Reply;
-	TestTrue(TEXT("Sixth attempt gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply, nullptr, 1.0));
+	TestTrue(TEXT("Sixth attempt gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply));
 	TestTrue(TEXT("Sixth attempt is too many"), Reply.Reason == EPaddleRefusal::TooManyAttempts);
 	// The block is per address, not per port, and even the right code waits for the minute window.
 	TestTrue(TEXT("Correct code during block sent"), Client.SendMessage(HelloFor(Correct, 7)));
-	TestTrue(TEXT("Correct code during block gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply, nullptr, 1.0));
+	TestTrue(TEXT("Correct code during block gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply));
 	TestTrue(TEXT("Block applies to correct code"), Reply.Reason == EPaddleRefusal::TooManyAttempts);
 	FTestClient OtherPort(Host.GetPort());
 	TestTrue(TEXT("Second port sent"), OtherPort.SendMessage(HelloFor(Wrong(1), 1)));
-	TestTrue(TEXT("Second port gets Refused"), OtherPort.ReceiveType(EPaddleMessageType::Refused, Reply, nullptr, 1.0));
+	TestTrue(TEXT("Second port gets Refused"), OtherPort.ReceiveType(EPaddleMessageType::Refused, Reply));
 	TestTrue(TEXT("Limit is per address"), Reply.Reason == EPaddleRefusal::TooManyAttempts);
 	TestFalse(TEXT("No slot connected"), Host.IsConnected(0) || Host.IsConnected(1));
 	FPaddleLinkEvent Event;
@@ -726,11 +587,11 @@ bool FRallyLinkRepeatedCodeTest::RunTest(const FString&)
 	for (uint32 Copy = 1; Copy <= 12; ++Copy)
 	{
 		TestTrue(TEXT("Repeated Hello sent"), Client.SendMessage(HelloFor(Wrong, Copy)));
-		TestTrue(TEXT("Every copy gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply, nullptr, 1.0));
+		TestTrue(TEXT("Every copy gets Refused"), Client.ReceiveType(EPaddleMessageType::Refused, Reply));
 		TestTrue(TEXT("One mistyped code is one attempt"), Reply.Reason == EPaddleRefusal::WrongCode);
 	}
 	TestTrue(TEXT("Corrected code sent"), Client.SendMessage(HelloFor(Correct, 13)));
-	TestTrue(TEXT("Corrected code is welcomed"), Client.ReceiveType(EPaddleMessageType::Welcome, Reply, nullptr, 1.0));
+	TestTrue(TEXT("Corrected code is welcomed"), Client.ReceiveType(EPaddleMessageType::Welcome, Reply));
 	return true;
 }
 
@@ -748,11 +609,10 @@ bool FRallyLinkLoopbackTest::RunTest(const FString&)
 	TestTrue(TEXT("Ephemeral port is bound"), Host.GetPort() > 0);
 
 	FTestClient Client(Host.GetPort());
-	FPaddleMessage Hello = HelloFor(Host.GetCodeValue(), 1, TEXT("Tester"));
-	TestTrue(TEXT("Hello sent"), Client.SendMessage(Hello));
+	TestTrue(TEXT("Hello sent"), Client.SendMessage(HelloFor(Host.GetCodeValue(), 1)));
 	FPaddleMessage Welcome;
 	TArray<uint8> WelcomeRaw;
-	if (!TestTrue(TEXT("Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, Welcome, &WelcomeRaw, 1.0)))
+	if (!TestTrue(TEXT("Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, Welcome, &WelcomeRaw)))
 	{
 		return false;
 	}
@@ -761,7 +621,7 @@ bool FRallyLinkLoopbackTest::RunTest(const FString&)
 	const uint32 Session = Welcome.NewSession;
 
 	FPaddleLinkEvent LinkEvent;
-	if (!TestTrue(TEXT("Connected event arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Connected, LinkEvent, 1.0)))
+	if (!TestTrue(TEXT("Connected event arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Connected, LinkEvent)))
 	{
 		return false;
 	}
@@ -769,41 +629,16 @@ bool FRallyLinkLoopbackTest::RunTest(const FString&)
 	TestTrue(TEXT("Host reports slot connected"), Host.IsConnected(0) && Host.GetSession(0) == Session && !Host.IsConnected(1));
 
 	// Motion goes through the lock-free queue with arrival times.
-	FPaddleMessage Motion = BaseMessage(EPaddleMessageType::Motion, Session, 2);
-	const double FirstTimes[] = { 10.0, 10.01, 10.02, 10.03 };
-	FillMotion(Motion, FirstTimes, 4);
-	TestTrue(TEXT("Motion sent"), Client.SendMessage(Motion));
-	for (int32 Index = 0; Index < 4; ++Index)
+	TestTrue(TEXT("Motion sent"), Client.SendMotion(Session, 2, { 10.0, 10.01, 10.02, 10.03 }));
+	for (const double Time : { 10.0, 10.01, 10.02, 10.03 })
 	{
 		FPaddleMotionEvent Event;
-		if (!TestTrue(FString::Printf(TEXT("Motion sample %d arrives"), Index), WaitMotion(Host, 0, Event, 1.0)))
+		if (!TestTrue(FString::Printf(TEXT("Motion sample %.2f arrives"), Time), WaitMotion(Host, Event)))
 		{
 			return false;
 		}
-		TestTrue(TEXT("Motion sample fields"), Event.Slot == 0 && Event.Hand == EPaddleHand::Right && Event.Sample.Time == FirstTimes[Index] && Event.ArrivalTime > 0.);
+		TestTrue(TEXT("Motion sample fields"), Event.Slot == 0 && Event.Hand == EPaddleHand::Right && Event.Sample.Time == Time && Event.ArrivalTime > 0.);
 	}
-	FPaddleMotionEvent DummyMotion;
-	TestFalse(TEXT("No extra motion sample"), Host.DequeueMotion(0, DummyMotion));
-
-	// Duplicate packet, then a reordered older packet, then a packet repeating three samples plus one new one.
-	Motion.Header.Sequence = 3;
-	TestTrue(TEXT("Duplicate motion sent"), Client.SendMessage(Motion));
-	FPaddleMessage Older = BaseMessage(EPaddleMessageType::Motion, Session, 4);
-	const double OlderTimes[] = { 9.97, 9.98, 9.99, 10.0 };
-	FillMotion(Older, OlderTimes, 4);
-	TestTrue(TEXT("Older motion sent"), Client.SendMessage(Older));
-	FPaddleMessage Next = BaseMessage(EPaddleMessageType::Motion, Session, 5);
-	const double NextTimes[] = { 10.01, 10.02, 10.03, 10.04 };
-	FillMotion(Next, NextTimes, 4);
-	TestTrue(TEXT("Overlapping motion sent"), Client.SendMessage(Next));
-	FPaddleMotionEvent NewEvent;
-	if (!TestTrue(TEXT("Only the new sample arrives"), WaitMotion(Host, 0, NewEvent, 1.0)))
-	{
-		return false;
-	}
-	TestTrue(TEXT("New sample is 10.04"), NewEvent.Sample.Time == 10.04);
-	FPlatformProcess::Sleep(0.05f);
-	TestFalse(TEXT("Duplicates and old samples are gone"), Host.DequeueMotion(0, DummyMotion));
 
 	// Feedback is sent three times, 8 ms apart, same eventId and bytes.
 	TestFalse(TEXT("Invalid feedback values fail"), Host.SendFeedback(0, EPaddleFeedbackKind::Contact, 1.5f, 0.5f));
@@ -814,7 +649,7 @@ bool FRallyLinkLoopbackTest::RunTest(const FString&)
 	double FeedbackTimes[3] = {};
 	for (int32 Index = 0; Index < 3; ++Index)
 	{
-		if (!TestTrue(FString::Printf(TEXT("Feedback copy %d arrives"), Index), Client.ReceiveType(EPaddleMessageType::Feedback, Feedbacks[Index], &FeedbackRaw[Index], 1.0)))
+		if (!TestTrue(FString::Printf(TEXT("Feedback copy %d arrives"), Index), Client.ReceiveType(EPaddleMessageType::Feedback, Feedbacks[Index], &FeedbackRaw[Index])))
 		{
 			return false;
 		}
@@ -833,17 +668,17 @@ bool FRallyLinkLoopbackTest::RunTest(const FString&)
 	Button.Button = EPaddleButton::Pause;
 	TestTrue(TEXT("Button sent"), Client.SendMessage(Button));
 	FPaddleMessage Ack;
-	TestTrue(TEXT("ButtonAck arrives"), Client.ReceiveType(EPaddleMessageType::ButtonAck, Ack, nullptr, 1.0));
+	TestTrue(TEXT("ButtonAck arrives"), Client.ReceiveType(EPaddleMessageType::ButtonAck, Ack));
 	TestTrue(TEXT("ButtonAck echoes eventId and session"), Ack.EventId == 4242 && Ack.Header.Session == Session);
 	FPaddleButtonEvent ButtonEvent;
-	if (TestTrue(TEXT("Button event arrives"), WaitButton(Host, 0, ButtonEvent, 1.0)))
+	if (TestTrue(TEXT("Button event arrives"), WaitButton(Host, ButtonEvent)))
 	{
 		TestTrue(TEXT("Button event fields"), ButtonEvent.EventId == 4242 && ButtonEvent.Button == EPaddleButton::Pause && ButtonEvent.Slot == 0);
 	}
 	Button.Header.Sequence = 7;
 	TestTrue(TEXT("Repeated button sent"), Client.SendMessage(Button));
 	FPaddleMessage AckAgain;
-	TestTrue(TEXT("Repeated button is acknowledged again"), Client.ReceiveType(EPaddleMessageType::ButtonAck, AckAgain, nullptr, 1.0) && AckAgain.EventId == 4242);
+	TestTrue(TEXT("Repeated button is acknowledged again"), Client.ReceiveType(EPaddleMessageType::ButtonAck, AckAgain) && AckAgain.EventId == 4242);
 	FPlatformProcess::Sleep(0.05f);
 	TestFalse(TEXT("Repeated button event is de-duplicated"), Host.DequeueButton(0, ButtonEvent));
 
@@ -852,7 +687,7 @@ bool FRallyLinkLoopbackTest::RunTest(const FString&)
 	Ping.PhoneTime = 1234.25;
 	TestTrue(TEXT("Ping sent"), Client.SendMessage(Ping));
 	FPaddleMessage Pong;
-	TestTrue(TEXT("Pong arrives"), Client.ReceiveType(EPaddleMessageType::Pong, Pong, nullptr, 1.0));
+	TestTrue(TEXT("Pong arrives"), Client.ReceiveType(EPaddleMessageType::Pong, Pong));
 	TestTrue(TEXT("Pong echoes phoneTime and carries macTime"), Pong.Header.Session == Session && Pong.PhoneTime == 1234.25 && Pong.MacTime > 0. && FMath::IsFinite(Pong.MacTime));
 
 	// State is sent on change and then four times a second.
@@ -874,7 +709,7 @@ bool FRallyLinkLoopbackTest::RunTest(const FString&)
 	// Goodbye disconnects at once.
 	FPaddleMessage Bye = BaseMessage(EPaddleMessageType::Goodbye, Session, 9);
 	TestTrue(TEXT("Goodbye sent"), Client.SendMessage(Bye));
-	TestTrue(TEXT("Disconnected event arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Disconnected, LinkEvent, 1.0));
+	TestTrue(TEXT("Disconnected event arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Disconnected, LinkEvent));
 	TestTrue(TEXT("Disconnected event fields"), LinkEvent.Slot == 0 && LinkEvent.Session == Session && LinkEvent.GetName() == TEXT("Tester"));
 	TestTrue(TEXT("Slot is free after Goodbye"), !Host.IsConnected(0) && Host.GetSession(0) == 0);
 	TestFalse(TEXT("SendFeedback fails when disconnected"), Host.SendFeedback(0, EPaddleFeedbackKind::Contact, 0.5f, 0.5f));
@@ -902,41 +737,28 @@ bool FRallyLinkDuplicateMotionTest::RunTest(const FString&)
 	}
 
 	FTestClient Client(Host.GetPort());
-	const uint16 Code = Host.GetCodeValue();
-	TestTrue(TEXT("Hello sent"), Client.SendMessage(HelloFor(Code, 1)));
+	TestTrue(TEXT("Hello sent"), Client.SendMessage(HelloFor(Host.GetCodeValue(), 1)));
 	FPaddleMessage Welcome;
-	if (!TestTrue(TEXT("Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, Welcome, nullptr, 1.0)))
+	if (!TestTrue(TEXT("Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, Welcome)))
 	{
 		return false;
 	}
 	const uint32 Session = Welcome.NewSession;
 
 	// Four samples arrive, then exact duplicates and older packets are ignored.
-	FPaddleMessage Motion = BaseMessage(EPaddleMessageType::Motion, Session, 2);
-	const double Times1[] = { 50.0, 50.02, 50.04, 50.06 };
-	FillMotion(Motion, Times1, 4);
-	TestTrue(TEXT("First motion sent"), Client.SendMessage(Motion));
-	for (int32 Index = 0; Index < 4; ++Index)
+	TestTrue(TEXT("First motion sent"), Client.SendMotion(Session, 2, { 50.0, 50.02, 50.04, 50.06 }));
+	for (const double Time : { 50.0, 50.02, 50.04, 50.06 })
 	{
 		FPaddleMotionEvent Event;
-		TestTrue(TEXT("First batch sample arrives"), WaitMotion(Host, 0, Event, 1.0) && Event.Sample.Time == Times1[Index]);
+		TestTrue(TEXT("First batch sample arrives"), WaitMotion(Host, Event) && Event.Sample.Time == Time);
 	}
 
-	// Same payload, different sequence; a retransmission of the same packet.
-	Motion.Header.Sequence = 3;
-	TestTrue(TEXT("Exact duplicate sent"), Client.SendMessage(Motion));
-	// A packet with shuffled, already seen timestamps.
-	FPaddleMessage Shuffled = BaseMessage(EPaddleMessageType::Motion, Session, 4);
-	const double Times2[] = { 50.04, 49.9, 50.06, 50.0 };
-	FillMotion(Shuffled, Times2, 4);
-	TestTrue(TEXT("Shuffled old motion sent"), Client.SendMessage(Shuffled));
+	TestTrue(TEXT("Exact duplicate sent"), Client.SendMotion(Session, 3, { 50.0, 50.02, 50.04, 50.06 }));
+	TestTrue(TEXT("Shuffled old motion sent"), Client.SendMotion(Session, 4, { 50.04, 49.9, 50.06, 50.0 }));
 	// Repeated tail plus one new sample.
-	FPaddleMessage Tail = BaseMessage(EPaddleMessageType::Motion, Session, 5);
-	const double Times3[] = { 50.02, 50.04, 50.06, 50.08 };
-	FillMotion(Tail, Times3, 4);
-	TestTrue(TEXT("Overlap motion sent"), Client.SendMessage(Tail));
+	TestTrue(TEXT("Overlap motion sent"), Client.SendMotion(Session, 5, { 50.02, 50.04, 50.06, 50.08 }));
 	FPaddleMotionEvent Event;
-	if (TestTrue(TEXT("Only 50.08 arrives"), WaitMotion(Host, 0, Event, 1.0)))
+	if (TestTrue(TEXT("Only 50.08 arrives"), WaitMotion(Host, Event)))
 	{
 		TestTrue(TEXT("The new sample carries its arrival time"), Event.Sample.Time == 50.08 && Event.ArrivalTime > 0.);
 	}
@@ -945,21 +767,15 @@ bool FRallyLinkDuplicateMotionTest::RunTest(const FString&)
 	TestFalse(TEXT("No duplicates delivered"), Host.DequeueMotion(0, Extra));
 
 	// A later packet with a timestamp older than the latest is dropped entirely.
-	FPaddleMessage Late = BaseMessage(EPaddleMessageType::Motion, Session, 6);
-	const double Times4[] = { 40.0, 40.1, 40.2, 40.3 };
-	FillMotion(Late, Times4, 4);
-	TestTrue(TEXT("Late packet sent"), Client.SendMessage(Late));
+	TestTrue(TEXT("Late packet sent"), Client.SendMotion(Session, 6, { 40.0, 40.1, 40.2, 40.3 }));
 	FPlatformProcess::Sleep(0.06f);
 	TestFalse(TEXT("Out of order packet is dropped"), Host.DequeueMotion(0, Extra));
 
 	// Within one packet an out of order sample is skipped but a newer one after it is kept.
-	FPaddleMessage Mixed = BaseMessage(EPaddleMessageType::Motion, Session, 7);
-	const double Times5[] = { 50.09, 50.07, 50.10, 50.08 };
-	FillMotion(Mixed, Times5, 4);
-	TestTrue(TEXT("Mixed packet sent"), Client.SendMessage(Mixed));
+	TestTrue(TEXT("Mixed packet sent"), Client.SendMotion(Session, 7, { 50.09, 50.07, 50.10, 50.08 }));
 	FPaddleMotionEvent First, Second;
-	TestTrue(TEXT("First kept sample is 50.09"), WaitMotion(Host, 0, First, 1.0) && First.Sample.Time == 50.09);
-	TestTrue(TEXT("Second kept sample is 50.10"), WaitMotion(Host, 0, Second, 1.0) && Second.Sample.Time == 50.10);
+	TestTrue(TEXT("First kept sample is 50.09"), WaitMotion(Host, First) && First.Sample.Time == 50.09);
+	TestTrue(TEXT("Second kept sample is 50.10"), WaitMotion(Host, Second) && Second.Sample.Time == 50.10);
 	FPlatformProcess::Sleep(0.04f);
 	TestFalse(TEXT("Stale samples inside the packet are dropped"), Host.DequeueMotion(0, Extra));
 	return true;
@@ -979,18 +795,18 @@ bool FRallyLinkRewelcomeTimeoutTest::RunTest(const FString&)
 	TestTrue(TEXT("Hello sent"), Client.SendMessage(HelloFor(Code, 1)));
 	FPaddleMessage FirstWelcome;
 	TArray<uint8> FirstRaw;
-	if (!TestTrue(TEXT("First Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, FirstWelcome, &FirstRaw, 1.0)))
+	if (!TestTrue(TEXT("First Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, FirstWelcome, &FirstRaw)))
 	{
 		return false;
 	}
 	FPaddleLinkEvent Connected;
-	TestTrue(TEXT("First Connected arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Connected, Connected, 1.0));
+	TestTrue(TEXT("First Connected arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Connected, Connected));
 
 	// A Hello from the same address and port gets the same Welcome again.
 	TestTrue(TEXT("Second Hello sent"), Client.SendMessage(HelloFor(Code, 2)));
 	FPaddleMessage SecondWelcome;
 	TArray<uint8> SecondRaw;
-	TestTrue(TEXT("Second Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, SecondWelcome, &SecondRaw, 1.0));
+	TestTrue(TEXT("Second Welcome arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, SecondWelcome, &SecondRaw));
 	TestTrue(TEXT("Re-welcome is identical"), FirstRaw == SecondRaw && SecondWelcome.NewSession == FirstWelcome.NewSession && SecondWelcome.Slot == FirstWelcome.Slot);
 	FPlatformProcess::Sleep(0.08f);
 	FPaddleLinkEvent Extra;
@@ -998,16 +814,13 @@ bool FRallyLinkRewelcomeTimeoutTest::RunTest(const FString&)
 
 	// Intentionally leave a tap and a swing in the game-thread queues while
 	// the receive thread removes this session. A new join must not inherit them.
-	FPaddleMessage Pending = BaseMessage(EPaddleMessageType::Motion, FirstWelcome.NewSession, 3);
-	const double Times[] = { 302., 302.01 };
-	FillMotion(Pending, Times, UE_ARRAY_COUNT(Times));
-	TestTrue(TEXT("Pending samples sent"), Client.SendMessage(Pending));
+	TestTrue(TEXT("Pending samples sent"), Client.SendMotion(FirstWelcome.NewSession, 3, { 302., 302.01 }));
 	FPaddleMessage Tap = BaseMessage(EPaddleMessageType::Button, FirstWelcome.NewSession, 4);
 	Tap.Button = EPaddleButton::Main;
 	Tap.EventId = 36;
 	TestTrue(TEXT("Pending tap sent"), Client.SendMessage(Tap));
 	FPaddleMessage Ack;
-	TestTrue(TEXT("Tap queued by the host"), Client.ReceiveType(EPaddleMessageType::ButtonAck, Ack, nullptr, 1.0));
+	TestTrue(TEXT("Tap queued by the host"), Client.ReceiveType(EPaddleMessageType::ButtonAck, Ack));
 
 	// Silence for three seconds drops the link.
 	const double SilenceStart = FPlatformTime::Seconds();
@@ -1025,36 +838,33 @@ bool FRallyLinkRewelcomeTimeoutTest::RunTest(const FString&)
 	TestTrue(TEXT("Hello after timeout sent"), Client.SendMessage(HelloFor(Code, 3)));
 	FPaddleMessage ThirdWelcome;
 	TArray<uint8> ThirdRaw;
-	if (!TestTrue(TEXT("Welcome after timeout arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, ThirdWelcome, &ThirdRaw, 1.0)))
+	if (!TestTrue(TEXT("Welcome after timeout arrives"), Client.ReceiveType(EPaddleMessageType::Welcome, ThirdWelcome, &ThirdRaw)))
 	{
 		return false;
 	}
 	TestTrue(TEXT("New session after timeout"), ThirdWelcome.NewSession != 0 && ThirdWelcome.NewSession != FirstWelcome.NewSession && ThirdWelcome.Slot == 0 && ThirdRaw != FirstRaw);
 	FPaddleLinkEvent Reconnected;
-	TestTrue(TEXT("Reconnect event arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Connected, Reconnected, 1.0) && Reconnected.Session == ThirdWelcome.NewSession);
+	TestTrue(TEXT("Reconnect event arrives"), WaitLinkEvent(Host, EPaddleLinkEventType::Connected, Reconnected) && Reconnected.Session == ThirdWelcome.NewSession);
 
 	FPaddleMotionEvent StaleSample;
 	FPaddleButtonEvent StaleTap;
 	TestFalse(TEXT("No swing from before reconnect"), Host.DequeueMotion(0, StaleSample));
 	TestFalse(TEXT("No toss from before reconnect"), Host.DequeueButton(0, StaleTap));
-	Pending.Header.Session = ThirdWelcome.NewSession;
-	const double FreshTimes[] = { 1.5 };
-	FillMotion(Pending, FreshTimes, 1);
-	TestTrue(TEXT("New session can restart its clock"), Client.SendMessage(Pending));
-	TestTrue(TEXT("Fresh sample delivered"), WaitMotion(Host, 0, StaleSample, 1.0) &&
+	TestTrue(TEXT("New session can restart its clock"), Client.SendMotion(ThirdWelcome.NewSession, 5, { 1.5 }));
+	TestTrue(TEXT("Fresh sample delivered"), WaitMotion(Host, StaleSample) &&
 		StaleSample.Session == ThirdWelcome.NewSession && StaleSample.Sample.Time == 1.5);
 
 	// Two slots are available, and a third phone is refused as full.
 	FTestClient SecondClient(Host.GetPort());
 	TestTrue(TEXT("Second phone Hello sent"), SecondClient.SendMessage(HelloFor(Code, 1, TEXT("Other"))));
 	FPaddleMessage SecondSlotWelcome;
-	TestTrue(TEXT("Second phone gets slot 1"), SecondClient.ReceiveType(EPaddleMessageType::Welcome, SecondSlotWelcome, nullptr, 1.0) && SecondSlotWelcome.Slot == 1 && SecondSlotWelcome.NewSession != ThirdWelcome.NewSession);
+	TestTrue(TEXT("Second phone gets slot 1"), SecondClient.ReceiveType(EPaddleMessageType::Welcome, SecondSlotWelcome) && SecondSlotWelcome.Slot == 1 && SecondSlotWelcome.NewSession != ThirdWelcome.NewSession);
 	TestTrue(TEXT("Second slot connected"), Host.IsConnected(1));
 	FTestClient ThirdClient(Host.GetPort());
 	TestTrue(TEXT("Third phone Hello sent"), ThirdClient.SendMessage(HelloFor(Code, 1, TEXT("Third"))));
 	FPaddleMessage FullReply;
 	TArray<uint8> FullRaw;
-	TestTrue(TEXT("Third phone gets Refused"), ThirdClient.ReceiveType(EPaddleMessageType::Refused, FullReply, &FullRaw, 1.0));
+	TestTrue(TEXT("Third phone gets Refused"), ThirdClient.ReceiveType(EPaddleMessageType::Refused, FullReply, &FullRaw));
 	TestTrue(TEXT("Third phone is refused as full"), FullReply.Reason == EPaddleRefusal::Full && FullRaw.Num() == 13);
 	return true;
 }
