@@ -349,8 +349,8 @@ namespace Rally
 		}
 
 		/** Skips anything left in a queue by an earlier occupant of the slot. */
-		template <typename TQueue, typename TEvent>
-		bool PopCurrent(TQueue (&Queues)[2], int32 Slot, TEvent& Out)
+		template <typename QueueType, typename EventType>
+		bool PopCurrent(QueueType (&Queues)[2], int32 Slot, EventType& Out)
 		{
 			if (!IsSlot(Slot)) return false;
 			while (Queues[Slot].Pop(Out))

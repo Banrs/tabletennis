@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -9,8 +9,6 @@ using namespace Rally;
 
 namespace
 {
-	constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-
 	/** Commits to a swing this many frames before the ball. It must speed up without a hold and arrive on time. */
 	void Commit(FAutomationTestBase& Test, const FStrokeTiming& Timing, int32 Frames, double Fps)
 	{

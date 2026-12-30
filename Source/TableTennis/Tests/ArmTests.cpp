@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -11,7 +11,6 @@ namespace Rally::Tests
 {
 	namespace
 	{
-		constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 		/** The middle of the blade from the grip, in centimetres. */
 		const FVector Blade(0., 0., 100. * Court::GripToBlade);
 		/** The racket in the hand, and the forearm of a straight wrist in the hand's axes. */
