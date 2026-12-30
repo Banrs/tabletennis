@@ -14,7 +14,7 @@ namespace Rally
 		double HeadingLimit = FMath::DegreesToRadians(26.);
 		/** Natural log of a speed ratio, for taking pace off. Slowing a ball down costs little of the help, so that
 		 * most shots which had to be slowed still land. Much higher, and hitting everything as hard as possible
-		 * wins as often as playing well. */
+		 * wins nearly as often as playing well. */
 		double SpeedLimit = 1.1;
 		/** The same for adding pace to a soft touch. Raising the floor is cheap. */
 		double FloorLimit = 2.6;

@@ -120,9 +120,8 @@ namespace Rally
 
 		StillFor = TurnRate < 0.25 && Sample.Acceleration.Size() < 0.04 ? StillFor + Step : 0.;
 		// Forgetting protects a quiet hand from drift. In the middle of a stroke it would only make a long swing read
-		// slower than a short one, and drift has no time to build up there.
-		// At its fastest point a hand neither speeds up nor slows down, so a slow push looks quiet just when it matters.
-		// Stay busy for a moment after the last hard push.
+		// slower than a short one, and drift has no time to build up there. At its fastest a hand neither speeds up nor
+		// slows down and looks quiet just when it matters, so it stays busy for a moment after the last hard push.
 		const double Pushing = FMath::Max(FMath::SmoothStep(.20, .80, Sample.Acceleration.Size()), FMath::SmoothStep(2., 6., TurnRate));
 		Busy = FMath::Max(Pushing, Busy * FMath::Exp(-Step / Tuning.BusyMemory));
 		const double Memory = StillFor > 0.15 ? 0.045 : FMath::Lerp(Tuning.VelocityMemory, Tuning.StrokeMemory, Busy);

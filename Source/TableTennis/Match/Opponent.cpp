@@ -166,7 +166,7 @@ namespace Rally
 			FMath::SmoothStep(4.4, 10.2, Ball.Velocity.Size());
 		// A flat put-away can lose half its speed before reaching the
 		// receiver. The first part of the flight still costs preparation.
-		// Fast balls hurry an Expert less. Otherwise only the strongest players would gain from the lively phone swing.
+		// Fast balls hurry an Expert less, here and above, or the strongest players would beat it too easily.
 		const double Attack = bExpert ? FMath::SmoothStep(17., 29., LaunchSpeed) : FMath::SmoothStep(10.5, 20., LaunchSpeed);
 		const double Pressure = 1. - (1. - .88 * Stretching) * (1. - .78 * Hurry) *
 			(1. - .60 * Fast) * (1. - .62 * Attack);
@@ -192,10 +192,11 @@ namespace Rally
 		// What makes a level is how close it comes: the line, the face, the pace and the moment.
 		const auto Bell = [&Random]() { return 2. * (Random.FRand() + Random.FRand() + Random.FRand() - 1.5); };
 		// Nobody pushes the ball back for ever. As a rally goes on it swings harder, so somebody wins the point.
-		// It does not also miss more: long rallies are mostly the better player's, so that widened the gap in skill.
+		// It does not miss more as well. Strong players have the longest rallies, so only they would gain.
 		const double Eager = FMath::SmoothStep(5., 18., double(Shots));
-		// Set so that people of every skill win about as often as they did before phone swings were boosted. More
-		// mistakes and more pace together keep points short, which holds weaker and stronger players closer together.
+		// Tuned together with Strength so that a beginner wins about 65, 50 and 35% of points against the three levels.
+		// Expert is hard because of its pace, its aim and its reading of fast balls, not because it never errs. Fewer errors
+		// here would cost a beginner far more than a strong player. Rally.Match.Rival checks the balance.
 		const double Hands = bCasual ? 1.95 : bExpert ? 1.9 : 1.45;
 		// Sideways error has its own size, because a ball sent wide by mistake is hard work for a beginner.
 		const double Aim = bCasual ? 1.5 : bExpert ? .55 : 1.;

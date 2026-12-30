@@ -81,68 +81,56 @@ Four 20-second games with recorded swings compare the drawn paddle with the phon
 
 ## The racket decides, December 29
 
-A review looked for places where the help or the presentation overruled the swing. All numbers here come from simulated swings and seeded games in a Linux build of the match and physics code. The recordings were not available, and nothing here has been run in Unreal or with a phone.
+A review looked for places where the help or the presentation overruled the swing. All numbers here come from simulated swings and seeded games in a Linux build of the match and physics code. The recordings were not available, and nothing here has been run in Unreal or with a phone. The papers were read only as search extracts.
 
 | Check | Before | Now |
 | --- | ---: | ---: |
 | Cuts that leave as topspin, incoming topspin of 60 to 210 rad/s | 8% | 0% |
-| The same, 250 to 400 rad/s | 34% | 8% |
-| The same, 400 to 550 rad/s | 68% | 29% |
-| Random swings given more than 10 rev/s of topspin by the help | 17.6% | 10.0% |
+| The same, 250 to 400 rad/s | 34% | 2% |
+| The same, 400 to 550 rad/s | 68% | 14% |
+| Random swings given more than 10 rev/s of topspin by the help | 17.6% | 10.8% |
+| Random swings that land | 99.9% | 98.3% |
+| The same above 7 m/s | 99.8% | 97.3% |
+| Topspin of a swing 0.24 s early | 76 rev/s | 40 rev/s |
+| Most speed lost by swinging harder | 16% | 10% |
 | Drawn serve racket against the ball it served, mean difference | 5.0 m/s | 0.1 m/s |
 | Gravity on a dead ball, share of real | 0.40 | 1.00 |
-| Topspin of a swing 0.24 s early | 76 rev/s | 31 rev/s |
-| Hand speed read from a 0.60 s stroke without a backswing, true 5.10 m/s | 3.77 m/s | 4.37 m/s |
-| Random swings that land | 99.9% | 97.4% |
+| Hand speed read from a 0.60 s stroke without a backswing | 74% | 88% |
 
 - What is left of the cuts turning to topspin comes from the rubber alone. A slow cut cannot reverse a heavy loop.
-- The spin and the landing of an early swing come from the loss of racket speed after the peak. With only that loss turned off, a swing 0.24 s early leaves at 10.6 m/s with 51 rev/s and lands 84% of the time. With it, 9.7 m/s, 31 rev/s and 96%. Most of the drop in pace of a slightly early swing was there before and comes from the help spending itself on the timing. No study was found that gives the speed of a racket after contact, so the 0.055 and 0.22 s limits are choices.
+- A racket loses speed after its peak, so an early swing meets the ball with less. No study was found that gives that speed, so the 0.055 and 0.22 s limits are choices.
+- Topspin above 150 rev/s does not count as useful. The [best players reach about 180](https://www.sru.edu/news/043019a), but on a ball below the tape it leaves less room at every speed, and a harder swing came out slower.
+- `SpeedLimit` sets how freely the help slows a wild shot down. At 1.3 more swings land, but hitting everything as hard as possible then wins nearly as often as playing well. At 0.9 fewer hard swings land.
 - The feet push off at 10 m/s² instead of 15. Tennis players peak at [4.7 to 4.8 m/s² sideways](https://itpa-tennis.org/itpa-blog/lateral-acceleration-djokovic-nadal-and-on-court-training-part-1). No figure for table tennis was found. All 819 stretched balls in the check are still reached and returned.
-- Beginners won fewer points than before. The [next section](#ordinary-swings-and-beginners-december-29) puts that right.
+- A driven serve carries 15 to 25 rev/s of topspin instead of 5 to 12. Good players average [39 to 46 rev/s](https://www.researchgate.net/publication/261878178). Met about 26 cm up, the speed now rises evenly with the hand. The median serve in simulated games is met at 17 cm, where it still jumps by 2.8 m/s. See [Serves](#serves).
+- At its fastest a hand neither speeds up nor slows down, and the swing reader took that for rest. It now stays alert for 0.15 s after the last hard push. A 0.90 s stroke without a backswing still reads only 76% of its speed.
 
-## Ordinary swings and beginners, December 29
+### Ordinary swings
 
 A phone swing is weaker than the same intention with a racket. The phone is held in the palm, so the wrist turns it about its own middle, where a racket's rubber sits a hand's length outside the grip. It has no handle, and there is no ball to swing through. The curve in `RacketSpeed` used to help only the hardest swings. It now helps all of them: `.62 v^1.5` in place of `.35 v^1.7`.
 
-Two ends hold that curve. Amateurs looping fed balls were measured at [9.8 m/s with 60 rev/s](https://www.sru.edu/news/043019a). Good players swing at about [13 to 15](https://pmc.ncbi.nlm.nih.gov/articles/PMC5950751/) and [20 m/s](https://pmc.ncbi.nlm.nih.gov/articles/PMC7039029/) in a topspin forehand, and the hardest recorded phone smash read 12 m/s. The line between them is a choice. No study was found that compares a phone swing with a racket swing. The papers were read only as search extracts.
+Two ends hold that curve. Amateurs looping fed balls were measured at [9.8 m/s with 60 rev/s](https://www.sru.edu/news/043019a). Good players swing at about [13 to 15](https://pmc.ncbi.nlm.nih.gov/articles/PMC5950751/) and [20 m/s](https://pmc.ncbi.nlm.nih.gov/articles/PMC7039029/) in a topspin forehand, and the hardest recorded phone smash read 12 m/s. The line between them is a choice. No study was found that compares a phone swing with a racket swing.
 
-Before is the build before the review, between is the section above.
-
-| Check | Before | Between | Now |
-| --- | ---: | ---: | ---: |
-| Racket speed for a 4.5 m/s hand | 4.6 m/s | 4.6 m/s | 6.0 m/s |
-| Loop with a 4.5 m/s hand | 8.8 m/s, 45 rev/s | 8.7 m/s, 45 rev/s | 9.8 m/s, 58 rev/s |
-| Drive with a 4.5 m/s hand | 11.4 m/s, 23 rev/s | 11.4 m/s, 23 rev/s | 12.9 m/s, 35 rev/s |
-| Random swings that land | 99.9% | 97.4% | 98.3% |
-| The same above 7 m/s | 99.8% | 95.4% | 97.3% |
-| Random swings given more than 10 rev/s by the help | 17.6% | 10.0% | 10.8% |
-| Cuts leaving as topspin against 400 to 550 rad/s | 68% | 29% | 14% |
-| Most speed lost by swinging harder | 16% | 12% | 10% |
-| Slow pushes without a backswing, share of speed read | | 87% | 91% |
-| Largest serve step for 0.1 m/s of hand, met at 26 cm | | 1.4 m/s | 0.4 m/s |
-| The same, met at 17 cm | | 2.8 m/s | 2.8 m/s |
-
-- Slowing a ball costs less of the help, so that a shot which had to be slowed still lands. Topspin above 150 rev/s no longer counts as useful. The [best players reach about 180](https://www.sru.edu/news/043019a), but on a ball below the tape it leaves less room at every speed, and a harder swing came out slower.
-- A driven serve carries 15 to 25 rev/s of topspin instead of 5 to 12. Good players average [39 to 46 rev/s](https://www.researchgate.net/publication/261878178) on a serve. That closes the gap between soft and driven serves when the ball is met about 26 cm up. The median serve in simulated games is met at 17 cm, where the jump remains. See [Serves](#serves).
-- At its fastest a hand neither speeds up nor slows down, and the swing reader took that for rest and started to forget it. It now stays alert for 0.15 s after the last hard push. A 0.90 s stroke at 5 m/s still reads wrong, but takes over 2 m of hand travel. At 1.5 m/s it reads 76% without a backswing.
+| With a 4.5 m/s hand | Before | Now |
+| --- | ---: | ---: |
+| Racket speed | 4.6 m/s | 6.0 m/s |
+| Loop | 8.8 m/s, 45 rev/s | 9.8 m/s, 58 rev/s |
+| Drive | 11.4 m/s, 23 rev/s | 12.9 m/s, 35 rev/s |
 
 ### How often people win
 
-The game's owner asked for the win rates from before the review, about 65, 50 and 35% for a beginner against Casual, Club and Expert, and for a skill gap that is no wider. The first boosted build missed that: it made every level easier, and Expert easiest of all for strong players.
+A beginner should win about 65, 50 and 35% of points against Casual, Club and Expert, as before the review, and the gap between skills should be no wider. "Win" is the share of points taken by a generated player: 1800 points a cell before, 800 now, which can stray about 3.5 percentage points.
 
-"Win" is the share of points taken by a generated player: 1800 points a cell before, 800 after. 800 points can stray about 3.5 percentage points.
+| Player | Before | Now |
+| --- | ---: | ---: |
+| Beginner v Casual, Club, Expert | 66, 51, 35% | 64, 52, 36% |
+| Regular v Casual, Club, Expert | 82, 73, 56% | 87, 74, 55% |
+| Very skilled v Casual, Club, Expert | 94, 91, 80% | 98, 95, 84% |
+| Swings as hard as possible v Club | 55% | 66% |
 
-| Player | Before the review | First boosted build | Now |
-| --- | ---: | ---: | ---: |
-| Beginner v Casual, Club, Expert | 66, 51, 35% | 71, 59, 36% | 64, 52, 36% |
-| Regular v Casual, Club, Expert | 82, 73, 56% | 87, 79, 65% | 87, 74, 55% |
-| Very skilled v Casual, Club, Expert | 94, 91, 80% | 98, 95, 90% | 98, 95, 84% |
-| Swings as hard as possible v Club | 55% | 73% | 66% |
-
-- Beginners and regular players are back where they were, except that a regular player takes about 5 points more from Casual. The very skilled still take about 4 more at every level. Their lead over a beginner is 42 percentage points on average, from 38.
-- Only a faster CPU closed that last gap, and the pace of the old game was right. A person typically has 0.65, 0.60 and 0.57 s to play a ball from Casual, Club and Expert, where it was 0.67, 0.60 and 0.58 s.
-- The CPU no longer misses more as a rally goes on. Long rallies are mostly the better player's, so that gave them the most points. It makes more mistakes from the first ball instead. Fast balls hurry an Expert less.
-- The help had become so willing to slow a wild shot down that hitting everything as hard as possible won as often as playing well. `SpeedLimit` is 1.1, from 1.3 in the first boosted build and 0.9 before.
+- The very skilled still win about 4 points more than before. Their lead over a beginner is 42 percentage points on average, from 38. A faster CPU narrows it, but the old pace felt right: a person typically has 0.65, 0.60 and 0.57 s to play a ball from Casual, Club and Expert, where it was 0.67, 0.60 and 0.58 s.
+- The CPU makes its extra mistakes from the first ball and not late in a rally, because long rallies are mostly played by strong players.
+- A more precise Expert with the old response to fast balls was tried. A very skilled player then led a beginner by about 59 points on Expert, against 49 now.
 
 ## What changed in the recordings
 
