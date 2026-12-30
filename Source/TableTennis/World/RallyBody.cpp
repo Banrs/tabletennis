@@ -121,11 +121,17 @@ namespace
 		Rig.SetGlobalTransform(C, Tc);
 	}
 
+	/** Where a bone is as seen from another, now or in the rest pose. */
+	FTransform InParent(const URigHierarchy& Rig, const FRigElementKey& Parent, const FRigElementKey& Child, bool bRest)
+	{
+		return Rig.GetGlobalTransform(Child, bRest).GetRelativeTransform(Rig.GetGlobalTransform(Parent, bRest));
+	}
+
 	/** The rotation of Child about the limb's own axis, compared with the rest pose. */
 	double TwistOf(const URigHierarchy& Rig, const FRigElementKey& Parent, const FRigElementKey& Child, FVector& Axis)
 	{
-		const FTransform Rest = Rig.GetGlobalTransform(Child, true).GetRelativeTransform(Rig.GetGlobalTransform(Parent, true));
-		const FTransform Now = Rig.GetGlobalTransform(Child).GetRelativeTransform(Rig.GetGlobalTransform(Parent));
+		const FTransform Rest = InParent(Rig, Parent, Child, true);
+		const FTransform Now = InParent(Rig, Parent, Child, false);
 		Axis = Rest.GetLocation().GetSafeNormal();
 		const FQuat Delta = Now.GetRotation() * Rest.GetRotation().Inverse();
 		return FMath::UnwindRadians(Delta.GetTwistAngle(Axis));
@@ -136,7 +142,7 @@ namespace
 	{
 		const FRigElementKey Key = Bone(Name);
 		if (!Rig.Contains(Key)) return;
-		FTransform Local = Rig.GetGlobalTransform(Key, true).GetRelativeTransform(Rig.GetGlobalTransform(Parent, true));
+		FTransform Local = InParent(Rig, Parent, Key, true);
 		Local.SetRotation(FQuat(Axis, Angle) * Local.GetRotation());
 		Rig.SetGlobalTransform(Key, Local * Rig.GetGlobalTransform(Parent));
 	}
@@ -643,9 +649,9 @@ FRigUnit_RallyTwist_Execute()
 			const FRigElementKey From = bArm ? Bone(*Named(TEXT("clavicle"))) : Bone(TEXT("pelvis"));
 			const FRigElementKey Child = bArm ? Forearm : Calf;
 			if (!Rig.Contains(Key) || !Rig.Contains(From) || !Rig.Contains(Child)) continue;
-			const FTransform Rest = Rig.GetGlobalTransform(Key, true).GetRelativeTransform(Rig.GetGlobalTransform(From, true));
-			const FTransform Now = Rig.GetGlobalTransform(Key).GetRelativeTransform(Rig.GetGlobalTransform(From));
-			const FVector Along = Rig.GetGlobalTransform(Child, true).GetRelativeTransform(Rig.GetGlobalTransform(Key, true)).GetLocation().GetSafeNormal();
+			const FTransform Rest = InParent(Rig, From, Key, true);
+			const FTransform Now = InParent(Rig, From, Key, false);
+			const FVector Along = InParent(Rig, Key, Child, true).GetLocation().GetSafeNormal();
 			const double Angle = FMath::UnwindRadians((Rest.GetRotation().Inverse() * Now.GetRotation()).GetTwistAngle(Along));
 			Share(Rig, Key, *Named(*(Name + TEXT("_twist_01"))), Along, -0.7 * Angle);
 			Share(Rig, Key, *Named(*(Name + TEXT("_twist_02"))), Along, -0.35 * Angle);

@@ -125,6 +125,8 @@ private:
 	void UpdateMove(const Rally::FMatch& Match, int32 Player, const Rally::FPlayerInput* Own, double Behind, double Delta);
 	void UpdatePaddle(const Rally::FMatch& Match, int32 Player, const Rally::FPlayerInput* Own, const FTransform& Court, double Behind, double Delta);
 	void FollowHand(const Rally::FMatch& Match, int32 Player, const Rally::FPaddlePose& Hand, const FTransform& Court, double Behind, double Delta);
+	/** Lifts the blade clear of the table on the free part of the swing, then puts the paddle there. Centre is the middle of the rubber. */
+	void PlacePaddle(FVector Centre, const FQuat& Rotation, const FTransform& Court, double Skim, double Delta);
 	/** Drops what is left of the last hit, so that the next one starts from the hand. */
 	void ForgetPull();
 	void UpdateCoil(const Rally::FPlayerBody& State, double Behind, double Delta);

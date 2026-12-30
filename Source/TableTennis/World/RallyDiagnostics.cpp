@@ -137,6 +137,10 @@ void ARallyCourt::InspectCourt()
 		Cameras[0]->SetActorLocationAndRotation(From, (Court.TransformPosition(Target) - From).Rotation());
 		Cameras[0]->GetCameraComponent()->SetFieldOfView(Fov);
 	};
+	const auto KeepSolid = [this](int32 P)
+	{
+		if (Players.IsValidIndex(P) && Players[P]) Players[P]->SetClear(false, 0.f);
+	};
 	// Distances in centimetres from the middle of the table surface.
 	if (Angle == 1) SetView({230, -303, -54}, {297, -383, -65}, 45.f);
 	else if (Angle == 2) SetView({501, -427, -54}, {587, -387, -66}, 39.f);
@@ -160,7 +164,7 @@ void ARallyCourt::InspectCourt()
 	{
 		// A laptop on the table, for checking the body tracking against a known place.
 		const double Sign = Angle == 28 ? 1. : -1.;
-		if (Players.IsValidIndex(Angle - 28) && Players[Angle - 28]) Players[Angle - 28]->SetClear(false, 0.f);
+		KeepSolid(Angle - 28);
 		SetView({34. * Sign, 0., 36.}, {-200. * Sign, 0., 36.}, 68.f);
 	}
 	else if (Angle == 26 || Angle == 27)
@@ -178,13 +182,13 @@ void ARallyCourt::InspectCourt()
 	else if (Angle == 24 || Angle == 25)
 	{
 		// Keep the end line, sideline and both shoes visible from behind the server.
-		if (Players.IsValidIndex(0) && Players[0]) Players[0]->SetClear(false, 0.f);
+		KeepSolid(0);
 		const double Sign = Angle == 24 ? 1. : -1.;
 		SetView({-522. * Sign, -123. * Sign, 167.}, {-186. * Sign, -68. * Sign, -4.}, 50.f);
 	}
 	else if (Angle == 22 || Angle == 23)
 	{
-		if (Players.IsValidIndex(0) && Players[0]) Players[0]->SetClear(false, 0.f);
+		KeepSolid(0);
 		const double Sign = Angle == 22 ? 1. : -1.;
 		// Include the rear shoe when the server steps out towards the camera.
 		SetView({-447. * Sign, 223. * Sign, 94.}, {-182. * Sign, -58. * Sign, -4.}, 50.f);
@@ -193,7 +197,7 @@ void ARallyCourt::InspectCourt()
 	{
 		// Overhead the head and shoulder can hide the handle at impact.
 		// Keep the match material so the entire sweep remains visible.
-		if (Angle != 7 && Angle != 8 && Players.IsValidIndex(0) && Players[0]) Players[0]->SetClear(false, 0.f);
+		if (Angle != 7 && Angle != 8) KeepSolid(0);
 		const double Sign = Angle == 4 || Angle == 7 || Angle == 9 || Angle == 14 || Angle == 16 ? 1. : -1.;
 		const FVector Aim(-198. * Sign, -46. * Sign, 7.);
 		if (Angle < 6) SetView(Aim + FVector(62. * Sign, 529. * Sign, 41.), Aim, 42.f);
