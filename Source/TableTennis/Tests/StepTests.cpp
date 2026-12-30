@@ -1,24 +1,29 @@
-#include "Async/ParallelFor.h"
-#include "HAL/PlatformMisc.h"
-#include "Misc/AutomationTest.h"
-#include "Misc/Crc.h"
-#include "Match/Positioning.h"
-#include "Tests/StepPerson.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+
+#include "Match/Positioning.h"
+#include "Misc/Crc.h"
+#include "Tests/SimulatedPerson.h"
 
 using namespace Rally;
 
 namespace
 {
-	constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
-
 	enum class EFeet { Off, Still, Right, Late, Wrong, Random, Back, In, KeyBack };
 	const TCHAR* FeetName(EFeet Feet)
 	{
 		static const TCHAR* Names[] = { TEXT("camera off"), TEXT("standing still"), TEXT("steps to the ball"), TEXT("steps late"), TEXT("steps the wrong way"),
 			TEXT("steps at random"), TEXT("stands back"), TEXT("stands in"), TEXT("key held back") };
 		return Names[int32(Feet)];
+	}
+
+	/** Someone the camera watches. These tests are about the feet, so every ball gets a swing. */
+	FSimulatedPerson Stepper(int32 Seed, int32 Me = 0, double Timing = .08, double Power = 4.6, double Spread = .9)
+	{
+		FSimulatedPerson Person(Seed, Timing, Power, Spread, Me);
+		Person.bAttentive = true;
+		return Person;
 	}
 
 	/** Somebody's own feet in a living room. A full step is 45 cm. They need time to see the ball, and the camera needs time to see them. */
@@ -97,12 +102,9 @@ namespace
 		FTally T;
 		FMatch Match(Seed);
 		Match.SetRival(Level);
-		FStepPerson Person(Seed + 3);
-		Person.TimingError = Timing;
+		FSimulatedPerson Person = Stepper(Seed + 3, 0, Timing, 4., 1.4);
 		FRoom Room;
 		Room.Feet = Feet;
-		Person.Power = 4.;
-		Person.Spread = 1.4;
 		TArray<FVector2D> Path;
 		bool bOpen = false, bWide = false;
 		for (int32 Guard = 0; T.Points < Points && Guard < 240 * 60 * 240; ++Guard)
@@ -149,20 +151,13 @@ namespace
 	}
 }
 
-/** Leaves most of the Mac to whoever is using it. */
-constexpr int32 Workers = 3;
-
-/** Plays each way of moving over the same seeds, a few at a time. */
+/** Plays each way of moving over the same seeds. */
 static TArray<FTally> Compare(TArrayView<const EFeet> Ways, ERivalLevel Level, int32 Points, int32 Seeds)
 {
 	TArray<FTally> Games, Sums;
 	Games.SetNum(Ways.Num() * Seeds);
 	Sums.SetNum(Ways.Num());
-	std::atomic<int32> Next = 0;
-	ParallelFor(Workers, [&](int32)
-	{
-		for (int32 I; (I = Next++) < Games.Num();) Games[I] = Play(Ways[I / Seeds], Level, Points, 11 + 13 * (I % Seeds));
-	});
+	SideBySide(Games.Num(), [&](int32 I) { Games[I] = Play(Ways[I / Seeds], Level, Points, 11 + 13 * (I % Seeds)); });
 	for (int32 I = 0; I < Games.Num(); ++I) Sums[I / Seeds].Add(Games[I]);
 	return Sums;
 }
@@ -262,9 +257,7 @@ namespace
 		Game.Ball = { Ball.Position * Frame, Ball.Velocity * Frame, Ball.Spin * FVector(Dir, Dir, 1.) };
 		Body.Plan = ForecastReturn(Game.Ball, Dir, false, false, FMatchTuning().TimingWindow, Game.BallSeconds(FMatch::TickSeconds));
 		A.bValid = Body.Plan.bValid;
-		FStepPerson Person(9, Me);
-		Person.TimingError = 0.;
-		Person.Spread = 0.;
+		FSimulatedPerson Person = Stepper(9, Me, 0., 4.6, 0.);
 		TArray<FVector2D> Path;
 		for (int32 I = 0; A.bValid && I < 240 * 5 && Game.Phase == EPhase::Rally; ++I)
 		{
@@ -320,11 +313,7 @@ bool FStepHardTest::RunTest(const FString&)
 			for (double From : { 0., .5 })
 			for (int32 Me : { 0, 1 }) Tries.Add({ Ball, Pace, From, Way, Me });
 		}
-		std::atomic<int32> Next = 0;
-		ParallelFor(Workers, [&](int32)
-		{
-			for (int32 I; (I = Next++) < Tries.Num();) Tries[I].A = Answer(Tries[I].Ball, Ways[Tries[I].Way], Tries[I].Me, Tries[I].Pace, Tries[I].From);
-		});
+		SideBySide(Tries.Num(), [&](int32 I) { Tries[I].A = Answer(Tries[I].Ball, Ways[Tries[I].Way], Tries[I].Me, Tries[I].Pace, Tries[I].From); });
 		for (int32 I = 0; I < Tries.Num(); ++I)
 		{
 			const FAnswer& A = Tries[I].A;
@@ -366,26 +355,6 @@ static uint32 Print(const FMatch& Match, uint32 Crc)
 	return FCrc::MemCrc32(Numbers, sizeof(Numbers), Crc);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStepPrintTest, "Rally.Steps.Print", TestFlags)
-bool FStepPrintTest::RunTest(const FString&)
-{
-	for (int32 Level = 0; Level < 4; ++Level)
-	{
-		FMatch Match(70 + Level, Level < 3);
-		if (Level < 3) Match.SetRival(ERivalLevel(Level));
-		FStepPerson Near(3 + Level, 0), Far(8, 1);
-		uint32 Crc = 0;
-		for (int32 I = 0; I < 240 * 240; ++I)
-		{
-			const FPlayerInput& A = Near.Step(Match), & B = Far.Step(Match);
-			Match.Tick(A, Level < 3 ? FPlayerInput() : B);
-			Crc = Print(Match, Crc);
-		}
-		AddInfo(FString::Printf(TEXT("print %d: %08x, %d to %d"), Level, Crc, Match.Score[0], Match.Score[1]));
-	}
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStepServeSpotTest, "Rally.Steps.ServeSpot", TestFlags)
 bool FStepServeSpotTest::RunTest(const FString&)
 {
@@ -396,7 +365,7 @@ bool FStepServeSpotTest::RunTest(const FString&)
 		FServe R;
 		FMatch Match(Seed, false);
 		Match.Server = Seat;
-		FStepPerson Person(Seed + 5, Seat);
+		FSimulatedPerson Person = Stepper(Seed + 5, Seat);
 		const double Dir = FMatch::Direction(Seat);
 		double Tapped = -1., Clock = 0., Struck = -1.;
 		for (; Clock < 9.; Clock += FMatch::TickSeconds)
@@ -442,7 +411,7 @@ bool FStepServeSpotTest::RunTest(const FString&)
 		const double Place = FMath::Lerp(FBodySteer::ServeUsual, Side > 0. ? FBodySteer::ServeRight : FBodySteer::ServeLeft, FMath::Abs(Side));
 		TArray<FServe> All;
 		All.SetNum(2 * Games);
-		ParallelFor(All.Num(), [&](int32 I) { All[I] = Serve(I % 2, Side, 1., 300 + I, I % 4 > 1); });
+		SideBySide(All.Num(), [&](int32 I) { All[I] = Serve(I % 2, Side, 1., 300 + I, I % 4 > 1); });
 		double Hit = 0., In = 0., Held = 0., Off = 0., Moved = 0., Speed = 0., Least = 9., Most = -9., Waits = 0., Later = 0.;
 		for (const FServe& R : All)
 		{
@@ -487,8 +456,9 @@ bool FStepOffTest::RunTest(const FString&)
 	for (int32 Level = 0; Level < 4; ++Level)
 	{
 		FMatch Plain(70 + Level, Level < 3), Other(70 + Level, Level < 3);
-		FStepPerson Near(3 + Level, 0), Far(8, 1);
+		FSimulatedPerson Near = Stepper(3 + Level), Far = Stepper(8, 1);
 		bool bSame = true;
+		uint32 Crc = 0;
 		for (int32 I = 0; I < 240 * 60; ++I)
 		{
 			if (Level < 3 && I == 0) { Plain.SetRival(ERivalLevel(Level)); Other.SetRival(ERivalLevel(Level)); }
@@ -497,8 +467,12 @@ bool FStepOffTest::RunTest(const FString&)
 			A.Body = { FMath::Sin(.01 * I), FMath::Cos(.013 * I), 0. };
 			B.Body = { -1., 1., 0. };
 			Other.Tick(A, B);
-			bSame &= Print(Plain, 0) == Print(Other, 0);
+			const uint32 Now = Print(Plain, Crc);
+			bSame &= Now == Print(Other, Crc);
+			Crc = Now;
 		}
+		// Compare these before and after a change that should not alter play.
+		AddInfo(FString::Printf(TEXT("print %d: %08x, %d to %d"), Level, Crc, Plain.Score[0], Plain.Score[1]));
 		TestTrue(TEXT("The same match without a player in view"), bSame);
 	}
 	return true;
@@ -510,7 +484,7 @@ bool FStepBlendTest::RunTest(const FString&)
 	// Found and lost again and again, once a full step to each side and once back.
 	double Fastest = 0., Hardest = 0., Jump = 0.;
 	FMatch Match(21);
-	FStepPerson Person(4);
+	FSimulatedPerson Person = Stepper(4);
 	double Weight = 0.;
 	FVector2D Was = Match.Bodies[0].Position, WasSpeed = FVector2D::ZeroVector;
 	for (int32 I = 0; I < 240 * 120; ++I)
@@ -561,7 +535,7 @@ bool FStepFairTest::RunTest(const FString&)
 	for (bool bBoth : { false, true })
 	{
 		FMatch Match(31, false);
-		FStepPerson Person[2] = { FStepPerson(5, 0), FStepPerson(6, 1) };
+		FSimulatedPerson Person[2] = { Stepper(5), Stepper(6, 1) };
 		FRoom Room;
 		Room.Feet = EFeet::Right;
 		Room.Me = Me;

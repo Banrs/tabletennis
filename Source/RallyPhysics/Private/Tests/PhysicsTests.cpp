@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 #include "PhoneStroke.h"
 #include "ShotAssist.h"
 
@@ -9,8 +9,6 @@ using namespace Rally::Court;
 
 namespace
 {
-	constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
-
 	FBallState Drive(double Speed, double ElevationDegrees, double TopSpin = 0., double HeadingDegrees = 0.)
 	{
 		const double Up = FMath::DegreesToRadians(ElevationDegrees), Turn = FMath::DegreesToRadians(HeadingDegrees);

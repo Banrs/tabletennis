@@ -1,17 +1,15 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "ScriptedBody.h"
-#include "Tests/StepPerson.h"
+#include "Match/Match.h"
 #include "World/BodyPlay.h"
 
 using namespace Rally;
 
 namespace
 {
-	constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
-
 	/** Stands in for the camera and remembers how it was used. */
 	struct FFakeState
 	{

@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "World/ContactFeedback.h"
@@ -7,8 +7,7 @@
 
 namespace Rally
 {
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactFeedbackTest, "Rally.Controls.ContactFeedback",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactFeedbackTest, "Rally.Controls.ContactFeedback", TestFlags)
 
 	bool FContactFeedbackTest::RunTest(const FString&)
 	{
@@ -40,8 +39,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHandsetTest, "Rally.Controls.Phone",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHandsetTest, "Rally.Controls.Phone", TestFlags)
 
 	bool FHandsetTest::RunTest(const FString&)
 	{
@@ -113,8 +111,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPracticeTest, "Rally.Controls.Practice",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPracticeTest, "Rally.Controls.Practice", TestFlags)
 
 	bool FPracticeTest::RunTest(const FString&)
 	{
@@ -153,8 +150,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPracticeCueTest, "Rally.Controls.KeyboardCues",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPracticeCueTest, "Rally.Controls.KeyboardCues", TestFlags)
 
 	bool FPracticeCueTest::RunTest(const FString&)
 	{

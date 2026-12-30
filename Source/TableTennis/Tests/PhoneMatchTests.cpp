@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Algo/BinarySearch.h"
@@ -175,17 +175,66 @@ namespace Rally::Replay
 		}
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneServeTest, "Rally.Match.RecordedServeDelivery",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallyServeRecordingTest, "Rally.Match.RecordedServes", TestFlags)
+
+	bool FRallyServeRecordingTest::RunTest(const FString&)
+	{
+		TArray<FPaddleSample> Samples;
+		if (!Load(*this, Samples, true)) return true;
+		// The recording contains motion, no taps. Tap 750 ms before each
+		// labelled cut or pendulum sweep, then use only the live input path.
+		FSwingReader Reader;
+		int32 Index = 0;
+		FServeStats Stats;
+		for (const FBlock& Block : Blocks())
+		for (const double Peak : Block.IsServe() ? Block.Peaks : TArray<double>())
+		{
+			Stats.Begin();
+			FMatch Match(7, false);
+			FPlayerInput Input;
+			bool bTapped = false;
+			for (double T = Peak - 1.15; T < Peak + 1.65; T += FMatch::TickSeconds)
+			{
+				if (T < Peak + 0.40)
+				{
+					while (Samples.IsValidIndex(Index) && Samples[Index].Time <= T)
+					{
+						const FPaddleSample& S = Samples[Index++];
+						Reader.Add(S, S.Time, Match.Phase == EPhase::Toss);
+						if (!Reader.IsReady() && CanCentre(S.Time)) Reader.Recentre();
+					}
+				}
+				Input.Swing = Reader.Swing();
+				Input.Pose = Reader.Pose(0.);
+				Input.bSwinging = Reader.IsSwinging();
+				Input.SwingAgeAtRead = Reader.SwingAge(T);
+				Input.bMainPressed = !bTapped && T >= Peak - 0.75;
+				bTapped |= Input.bMainPressed;
+				Match.Tick(Input, {});
+				for (const FMatchEvent& E : Match.TakeEvents())
+				{
+					if (E.Kind == EMatchEvent::Strike)
+					{
+						Stats.Strike(Block, Match.Ball.Spin, T - Peak);
+						AddInfo(FString::Printf(TEXT("%s %.2f at %+.3f s, spin %.1f %.1f, %.1f cm high, hand %s, rubber %s"),
+							Block.Name, Peak, T - Peak, Match.Ball.Spin.Y, Match.Ball.Spin.Z, 100. * Match.Ball.Position.Z,
+							*Input.Swing.Velocity.ToCompactString(), *Match.Bodies[0].Path.Velocity.ToCompactString()));
+					}
+					if (E.Kind == EMatchEvent::TableBounce) Stats.Bounce(E.Position.X);
+				}
+				if (Match.Phase == EPhase::PointOver) break;
+			}
+		}
+		Stats.Check(*this, TEXT("Recorded serves"));
+		return true;
+	}
+
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneServeTest, "Rally.Match.RecordedServeDelivery", TestFlags)
 
 	bool FPhoneServeTest::RunTest(const FString&)
 	{
 		TArray<FPaddleSample> Samples;
-		if (!Load(Samples, true))
-		{
-			AddWarning(TEXT("NOT RUN: set RALLY_RECORDING to a recording"));
-			return true;
-		}
+		if (!Load(*this, Samples, true)) return true;
 		// The recording contains motion only. Inject a toss button separately.
 		// Read packets at the display cadence, including the first frame where
 		// the match enables a tangential service action instead of a drive.
@@ -200,10 +249,10 @@ namespace Rally::Replay
 			for (const FBlock& Block : Blocks())
 			for (const double Peak : Block.IsServe() ? Block.Peaks : TArray<double>())
 			{
-				++Stats.Serves;
+				Stats.Begin();
 				FMatch Game(7, false);
 				FPlayerInput Hand;
-				bool bTapped = false, bOwn = false;
+				bool bTapped = false;
 				for (int32 I = 0; I < 3 * 240; ++I)
 				{
 					const double Now = Peak - 1.15 + I * FMatch::TickSeconds;
@@ -233,8 +282,7 @@ namespace Rally::Replay
 							if (FMath::Abs(Now - Delay - Peak) >= .24)
 								AddInfo(FString::Printf(TEXT("Service at %.2f displaced by %.3f s, height %.3f"), Peak, Now - Delay - Peak, E.Position.Z));
 						}
-						if (E.Kind == EMatchEvent::TableBounce && E.Position.X < 0.) bOwn = true;
-						else if (E.Kind == EMatchEvent::TableBounce && bOwn && E.Position.X > 0.) { ++Stats.Legal; bOwn = false; }
+						if (E.Kind == EMatchEvent::TableBounce) Stats.Bounce(E.Position.X);
 					}
 					if (Game.Phase == EPhase::PointOver) break;
 				}
@@ -245,17 +293,12 @@ namespace Rally::Replay
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneMatchTest, "Rally.Match.RecordedReturns",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneMatchTest, "Rally.Match.RecordedReturns", TestFlags)
 
 	bool FPhoneMatchTest::RunTest(const FString&)
 	{
 		TArray<FPaddleSample> Samples;
-		if (!Load(Samples, false))
-		{
-			AddWarning(TEXT("NOT RUN: set RALLY_RECORDING to a recording"));
-			return true;
-		}
+		if (!Load(*this, Samples, false)) return true;
 		for (int32 Case = 0; Case < 3; ++Case)
 		{
 			const int32 Ticks = 2 << Case;
@@ -300,17 +343,12 @@ namespace Rally::Replay
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneTouchTest, "Rally.Match.RecordedTouch",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneTouchTest, "Rally.Match.RecordedTouch", TestFlags)
 
 	bool FPhoneTouchTest::RunTest(const FString&)
 	{
 		TArray<FPaddleSample> Samples;
-		if (!Load(Samples, false))
-		{
-			AddWarning(TEXT("NOT RUN: set RALLY_RECORDING to a recording"));
-			return true;
-		}
+		if (!Load(*this, Samples, false)) return true;
 
 		for (int32 Ticks : {4, 8})
 		{

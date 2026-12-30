@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 #include "PhoneStroke.h"
 #include "Tests/PhoneReplay.h"
 
@@ -8,8 +8,6 @@ using namespace Rally;
 
 namespace
 {
-	constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
-
 	/** A phone held upright, screen to the player, whose back points along +Y of its frame. */
 	FPaddleSample Upright(double Time)
 	{
@@ -381,11 +379,7 @@ bool FRallySwingRecordingTest::RunTest(const FString&)
 	for (const bool bSecond : { false, true })
 	{
 		TArray<FPaddleSample> Samples;
-		if (!Replay::Load(Samples, bSecond))
-		{
-			AddWarning(TEXT("NOT RUN: set RALLY_RECORDING to a recording"));
-			return true;
-		}
+		if (!Replay::Load(*this, Samples, bSecond)) return true;
 		FSwingReader Reader;
 		FQuat PreviousRaw = FQuat::Identity;
 		FVector PreviousPose = FVector::UpVector;

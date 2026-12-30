@@ -2,14 +2,12 @@
 #include "BallPhysics.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 namespace Rally::Tests
 {
 	using namespace Court;
-	constexpr auto PaddleTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter;
-
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBladeSweepTest, "Rally.Physics.PaddleSweep", PaddleTestFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBladeSweepTest, "Rally.Physics.PaddleSweep", TestFlags)
 	bool FBladeSweepTest::RunTest(const FString&)
 	{
 		const FBladePose Static;
@@ -44,7 +42,7 @@ namespace Rally::Tests
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurfaceRestTest, "Rally.Physics.RestAndEdges", PaddleTestFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurfaceRestTest, "Rally.Physics.RestAndEdges", TestFlags)
 	bool FSurfaceRestTest::RunTest(const FString&)
 	{
 		FBallState Ball;

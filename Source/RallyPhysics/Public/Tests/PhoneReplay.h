@@ -4,8 +4,8 @@
 
 #include "SwingReader.h"
 #include "HAL/PlatformMisc.h"
-#include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
+#include "Tests/TestFlags.h"
 
 namespace Rally::Replay
 {
@@ -74,12 +74,27 @@ namespace Rally::Replay
 	struct FServeStats
 	{
 		int32 Serves = 0, Legal = 0, Timely = 0, Cuts = 0, CutServes = 0, Sides = 0, SideServes = 0;
+		/** The ball has bounced on the server's own half. */
+		bool bOwn = false;
+
+		void Begin()
+		{
+			++Serves;
+			bOwn = false;
+		}
 
 		void Strike(const FBlock& Block, const FVector& Spin, double Late)
 		{
 			Timely += FMath::Abs(Late) < .24;
 			if (Block.Shot == EShot::CutServe) { ++CutServes; Cuts += Spin.Y < -15.; }
 			if (Block.Shot == EShot::SideServe) { ++SideServes; Sides += FMath::Abs(Spin.Z) > 50.; }
+		}
+
+		/** Where it bounced, metres past the net. */
+		void Bounce(double Past)
+		{
+			if (Past < 0.) bOwn = true;
+			else if (bOwn && Past > 0.) { ++Legal; bOwn = false; }
 		}
 
 		void Check(FAutomationTestBase& Test, const TCHAR* Name) const
@@ -92,12 +107,13 @@ namespace Rally::Replay
 		}
 	};
 
-	/** Reads one of the two connections. */
-	inline bool Load(TArray<FPaddleSample>& Result, bool bSecond)
+	/** Reads one of the two connections. Without a recording it says so, and the test has nothing to do. */
+	inline bool Load(FAutomationTestBase& Test, TArray<FPaddleSample>& Result, bool bSecond)
 	{
+		const auto Missing = [&Test] { Test.AddWarning(TEXT("NOT RUN: set RALLY_RECORDING to a recording")); return false; };
 		const FString Path = FPlatformMisc::GetEnvironmentVariable(TEXT("RALLY_RECORDING"));
 		TArray<FString> Lines;
-		if (Path.IsEmpty() || !FFileHelper::LoadFileToStringArray(Lines, *Path)) return false;
+		if (Path.IsEmpty() || !FFileHelper::LoadFileToStringArray(Lines, *Path)) return Missing();
 		Result.Reserve(Lines.Num());
 		for (int32 L = 1; L < Lines.Num(); ++L)
 		{
@@ -109,7 +125,7 @@ namespace Rally::Replay
 			Result.Add(FPaddleSample::FromCoreMotion(V[0], FQuat(V[1], V[2], V[3], V[4]),
 				FVector(V[11], V[12], V[13]), FVector(V[8], V[9], V[10])));
 		}
-		return !Result.IsEmpty();
+		return !Result.IsEmpty() || Missing();
 	}
 }
 #endif

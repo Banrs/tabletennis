@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -94,8 +94,7 @@ namespace Rally
 		}
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSideBounceTest, "Rally.Match.ShortLob",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSideBounceTest, "Rally.Match.ShortLob", TestFlags)
 
 	bool FSideBounceTest::RunTest(const FString&)
 	{
@@ -114,8 +113,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnWindowTest, "Rally.Match.ReturnWindow",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnWindowTest, "Rally.Match.ReturnWindow", TestFlags)
 
 	bool FReturnWindowTest::RunTest(const FString&)
 	{
@@ -173,8 +171,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenTimingTest, "Rally.Match.OpeningTiming",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpenTimingTest, "Rally.Match.OpeningTiming", TestFlags)
 
 	bool FOpenTimingTest::RunTest(const FString&)
 	{
@@ -200,8 +197,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneOpenTest, "Rally.Match.PhoneOpening",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneOpenTest, "Rally.Match.PhoneOpening", TestFlags)
 
 	bool FPhoneOpenTest::RunTest(const FString&)
 	{
@@ -278,8 +274,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBackspinPracticeTest, "Rally.Match.BackspinPractice",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBackspinPracticeTest, "Rally.Match.BackspinPractice", TestFlags)
 
 	bool FBackspinPracticeTest::RunTest(const FString&)
 	{

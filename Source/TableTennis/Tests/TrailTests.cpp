@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -6,8 +6,7 @@
 
 namespace Rally
 {
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrailTest, "Rally.Flight.Trail",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrailTest, "Rally.Flight.Trail", TestFlags)
 
 	bool FTrailTest::RunTest(const FString&)
 	{
@@ -59,8 +58,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrailHistoryTest, "Rally.Flight.TrailHistory",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrailHistoryTest, "Rally.Flight.TrailHistory", TestFlags)
 
 	bool FTrailHistoryTest::RunTest(const FString&)
 	{
@@ -94,8 +92,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactRingTest, "Rally.Flight.ContactRing",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FContactRingTest, "Rally.Flight.ContactRing", TestFlags)
 
 	bool FContactRingTest::RunTest(const FString&)
 	{

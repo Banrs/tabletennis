@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 #include "StrokePath.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -47,8 +47,7 @@ namespace Rally
 		}
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneServiceTest, "Rally.Physics.PhoneService",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhoneServiceTest, "Rally.Physics.PhoneService", TestFlags)
 	bool FPhoneServiceTest::RunTest(const FString&)
 	{
 		for (double Dir : { -1., 1. })
@@ -86,8 +85,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceChoiceTest, "Rally.Physics.ServiceChoice",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceChoiceTest, "Rally.Physics.ServiceChoice", TestFlags)
 	bool FServiceChoiceTest::RunTest(const FString&)
 	{
 		// The same swing has to give the same serve. A player cannot feel where in a
@@ -122,8 +120,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceSmoothTest, "Rally.Physics.ServeSpeedRisesEvenly",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceSmoothTest, "Rally.Physics.ServeSpeedRisesEvenly", TestFlags)
 	bool FServiceSmoothTest::RunTest(const FString&)
 	{
 		// Met low, no legal serve is left between a soft one and a driven one. From about 26 cm up there is one at every speed.
@@ -148,8 +145,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceBrushTest, "Rally.Physics.ServeBrush",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceBrushTest, "Rally.Physics.ServeBrush", TestFlags)
 	bool FServiceBrushTest::RunTest(const FString&)
 	{
 		for (double Dir : { 1., -1. })
@@ -195,8 +191,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceRacketTest, "Rally.Physics.ServeComesOffTheRacket",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceRacketTest, "Rally.Physics.ServeComesOffTheRacket", TestFlags)
 	bool FServiceRacketTest::RunTest(const FString&)
 	{
 		// Whatever the help decides, the racket on the screen has to be one that would really have served that ball.
@@ -236,8 +231,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServicePlacementTest, "Rally.Physics.ServePlacement",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServicePlacementTest, "Rally.Physics.ServePlacement", TestFlags)
 	bool FServicePlacementTest::RunTest(const FString&)
 	{
 		enum class ETestServe { Short, Flat, Long, Cut, Pendulum, Reverse };
@@ -289,8 +283,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceControlTest, "Rally.Physics.ServeControl",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceControlTest, "Rally.Physics.ServeControl", TestFlags)
 	bool FServiceControlTest::RunTest(const FString&)
 	{
 		int32 Missed = 0;

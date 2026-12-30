@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -127,8 +127,7 @@ namespace Rally
 		}
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMotionRangeTest, "Rally.Match.MotionRange",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMotionRangeTest, "Rally.Match.MotionRange", TestFlags)
 
 	bool FMotionRangeTest::RunTest(const FString&)
 	{
@@ -173,8 +172,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMistimedTest, "Rally.Match.MistimingCostsPace",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMistimedTest, "Rally.Match.MistimingCostsPace", TestFlags)
 	/** A swing that is over before the ball comes still gets it back, but with what is left of the swing. */
 	bool FMistimedTest::RunTest(const FString&)
 	{
@@ -203,8 +201,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEndLineReturnTest, "Rally.Match.EndLineReturn",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEndLineReturnTest, "Rally.Match.EndLineReturn", TestFlags)
 
 	bool FEndLineReturnTest::RunTest(const FString&)
 	{
@@ -229,8 +226,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShortReturnTest, "Rally.Match.ShortReturn",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShortReturnTest, "Rally.Match.ShortReturn", TestFlags)
 
 	bool FShortReturnTest::RunTest(const FString&)
 	{

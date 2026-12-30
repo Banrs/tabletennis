@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+#include "Tests/TestFlags.h"
 #include "PhoneStroke.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -7,9 +7,6 @@ namespace Rally
 {
 	namespace
 	{
-		constexpr EAutomationTestFlags ReturnFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
-			EAutomationTestFlags::EngineFilter;
-
 		FSwing MakeSwing(const FVector& Velocity, double Tilt, bool bForehand = true)
 		{
 			FSwing Swing;
@@ -54,7 +51,7 @@ namespace Rally
 		}
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnPowerTest, "Rally.Return.HarderIsFaster", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnPowerTest, "Rally.Return.HarderIsFaster", TestFlags)
 	bool FReturnPowerTest::RunTest(const FString&)
 	{
 		for (double Height : { .22, .35, .55 })
@@ -79,7 +76,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnSmoothTest, "Rally.Return.NoJumps", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnSmoothTest, "Rally.Return.NoJumps", TestFlags)
 	bool FReturnSmoothTest::RunTest(const FString&)
 	{
 		// From a cut to a lob, changing only the slope of the swing by under half a degree. The name
@@ -118,7 +115,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOddTest, "Rally.Return.AwkwardStrokesLand", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOddTest, "Rally.Return.AwkwardStrokesLand", TestFlags)
 	/** Slices that mostly go across, soft touches on a short ball, and hard swings at a low one: none of them is a tidy drive, all of them are played. */
 	bool FReturnOddTest::RunTest(const FString&)
 	{
@@ -159,7 +156,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnAimTest, "Rally.Return.AimFollowsTheSwing", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnAimTest, "Rally.Return.AimFollowsTheSwing", TestFlags)
 	bool FReturnAimTest::RunTest(const FString&)
 	{
 		for (double Dir : { 1., -1. })
@@ -188,7 +185,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnFaceTest, "Rally.Return.OwnFaceMatters", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnFaceTest, "Rally.Return.OwnFaceMatters", TestFlags)
 	bool FReturnFaceTest::RunTest(const FString&)
 	{
 		const auto Climb = [](const FShot& Shot) { return FMath::Atan2(Shot.Raw.Velocity.Z, Shot.Raw.Velocity.Size2D()); };
@@ -213,7 +210,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnShapeTest, "Rally.Return.EveryStrokePlays", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnShapeTest, "Rally.Return.EveryStrokePlays", TestFlags)
 	bool FReturnShapeTest::RunTest(const FString&)
 	{
 		struct FCase { EStroke Kind; const TCHAR* Name; FVector Action; double Tilt; double Depth, Height; };
@@ -253,7 +250,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnCutTest, "Rally.Return.CutsKeepTheirSpin", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnCutTest, "Rally.Return.CutsKeepTheirSpin", TestFlags)
 	/** Help may move a cut, but only the rubber spins it. */
 	bool FReturnCutTest::RunTest(const FString&)
 	{
@@ -282,7 +279,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnLiftTest, "Rally.Return.LiftMakesTheSpin", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnLiftTest, "Rally.Return.LiftMakesTheSpin", TestFlags)
 	/** The same hand speed at the same ball. Swinging level has to give a flatter, less spun shot than swinging up. */
 	bool FReturnLiftTest::RunTest(const FString&)
 	{
@@ -298,7 +295,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOrdinaryTest, "Rally.Return.OrdinarySwing", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOrdinaryTest, "Rally.Return.OrdinarySwing", TestFlags)
 	/** An ordinary phone swing has to do what an ordinary racket swing does. Amateurs looped at 9.8 m/s with 60 turns a second. */
 	bool FReturnOrdinaryTest::RunTest(const FString&)
 	{
@@ -317,7 +314,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnHardLowTest, "Rally.Return.HardOnALowBall", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnHardLowTest, "Rally.Return.HardOnALowBall", TestFlags)
 	/** Below the tape there is little room, but swinging harder still must not send back a softer ball. */
 	bool FReturnHardLowTest::RunTest(const FString&)
 	{
@@ -339,7 +336,7 @@ namespace Rally
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOpenerTest, "Rally.Return.LoopingACut", ReturnFlags)
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReturnOpenerTest, "Rally.Return.LoopingACut", TestFlags)
 	bool FReturnOpenerTest::RunTest(const FString&)
 	{
 		double Least = 1000., Most = 0.;
