@@ -437,23 +437,20 @@ def sportswear(family, crowd=None):
     tint = g.node("VertexColor")
     if crowd:
         g.output(crowd(g), P.MP_WORLD_POSITION_OFFSET)
-    if family == "Jersey" and crowd:
+    if family == "Jersey":
         g.asset.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLOTH)
-        g.output(g.mul(tint, g.scalar("Fibre", .62)), P.MP_SUBSURFACE_COLOR)
-        g.output(g.scalar("Cloth", .41), P.MP_CUSTOM_DATA0)
-    elif family == "Jersey":
-        g.asset.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLOTH)
-        g.output(clothes(g), P.MP_WORLD_POSITION_OFFSET)
-        # Anchor the knit to the bind pose so it follows the fabric. Filter it
-        # out at the match distance, long before it can alias as moving grain.
-        coord = g.node("VertexInterpolator", {"": g.node("PreSkinnedPosition")})
-        tint = g.custom("Piqué", """
-            float2 pattern = float2(Pos.y + .61*Pos.x, Pos.z - .27*Pos.x) * 1.58;
-            float2 width = fwidth(pattern);
-            float fade = 1.-smoothstep(.18,.47,max(width.x,width.y));
-            float2 stitch = cos(pattern * 6.2831853);
-            return Dye * (1. + .096 * fade * stitch.x * stitch.y);
-        """, {"Dye": tint, "Pos": coord})
+        if not crowd:
+            g.output(clothes(g), P.MP_WORLD_POSITION_OFFSET)
+            # Anchor the knit to the bind pose so it follows the fabric. Filter it
+            # out at the match distance, long before it can alias as moving grain.
+            coord = g.node("VertexInterpolator", {"": g.node("PreSkinnedPosition")})
+            tint = g.custom("Piqué", """
+                float2 pattern = float2(Pos.y + .61*Pos.x, Pos.z - .27*Pos.x) * 1.58;
+                float2 width = fwidth(pattern);
+                float fade = 1.-smoothstep(.18,.47,max(width.x,width.y));
+                float2 stitch = cos(pattern * 6.2831853);
+                return Dye * (1. + .096 * fade * stitch.x * stitch.y);
+            """, {"Dye": tint, "Pos": coord})
         g.output(g.mul(tint, g.scalar("Fibre", .62)), P.MP_SUBSURFACE_COLOR)
         g.output(g.scalar("Cloth", .41), P.MP_CUSTOM_DATA0)
     elif family == "Skin":

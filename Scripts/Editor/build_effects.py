@@ -28,13 +28,35 @@ def made(name, folder, kind, factory):
     return unreal.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(name, folder, kind, factory)
 
 
+def material(name, lit=False):
+    """An empty two-sided material. Unlit ones are translucent."""
+    m = made(name, FX, unreal.Material, unreal.MaterialFactoryNew())
+    edit.delete_all_material_expressions(m)
+    if not lit:
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("two_sided", True)
+    return m
+
+
+def inputs(*names):
+    pins = []
+    for name in names:
+        pin = unreal.CustomInput()
+        pin.set_editor_property("input_name", name)
+        pins.append(pin)
+    return pins
+
+
+def finish(m):
+    edit.recompile_material(m)
+    assets.save_loaded_asset(m)
+    return m
+
+
 def ball_path():
     """Vertex colour carries the spin tint and how much it covers. Shadow corners sample a soft disc."""
-    m = made("M_BallPath", FX, unreal.Material, unreal.MaterialFactoryNew())
-    edit.delete_all_material_expressions(m)
-    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    m.set_editor_property("two_sided", True)
+    m = material("M_BallPath")
     m.set_editor_property("disable_depth_test", False)
     # Same pass as the translucent athlete so the shoe occlusion can draw
     # underneath, while the fast-moving trail stays above both layers.
@@ -59,12 +81,7 @@ def ball_path():
 
     def code(kind, y, text):
         node = edit.create_material_expression(m, unreal.MaterialExpressionCustom, -420, y)
-        pins = []
-        for name in ("UV", "Tint", "Cover", "Scene", "Normal", "Axis", "View", "ToBall", "BallSize"):
-            pin = unreal.CustomInput()
-            pin.set_editor_property("input_name", name)
-            pins.append(pin)
-        node.set_editor_property("inputs", pins)
+        node.set_editor_property("inputs", inputs("UV", "Tint", "Cover", "Scene", "Normal", "Axis", "View", "ToBall", "BallSize"))
         node.set_editor_property("output_type", kind)
         node.set_editor_property("code", text)
         wires = ((uv, "", "UV"), (tint, "", "Tint"), (tint, "A", "Cover"), (scene, "", "Scene"),
@@ -97,19 +114,13 @@ def ball_path():
     if not all((edit.connect_material_property(light, "", P.MP_EMISSIVE_COLOR),
                 edit.connect_material_property(alpha, "", P.MP_OPACITY))):
         raise RuntimeError("Could not wire the flight material")
-    edit.recompile_material(m)
-    assets.save_loaded_asset(m)
-    return m
+    return finish(m)
 
 
-def glow(name, shape, usage):
+def glow(name, shape):
     """Unlit particle colour with the sprite mask in UV space."""
-    m = made(name, FX, unreal.Material, unreal.MaterialFactoryNew())
-    edit.delete_all_material_expressions(m)
-    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    m.set_editor_property("two_sided", True)
-    m.set_editor_property(usage, True)
+    m = material(name)
+    m.set_editor_property("used_with_niagara_sprites", True)
 
     def node(kind, y, **settings):
         n = edit.create_material_expression(m, getattr(unreal, "MaterialExpression" + kind), -600, y)
@@ -125,34 +136,26 @@ def glow(name, shape, usage):
     edit.connect_material_expressions(strong, "", bright, "A")
     edit.connect_material_expressions(level, "", bright, "B")
     mask = node("Custom", 300, code=shape, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-    pin = unreal.CustomInput()
-    pin.set_editor_property("input_name", "UV")
-    mask.set_editor_property("inputs", [pin])
+    mask.set_editor_property("inputs", inputs("UV"))
     edit.connect_material_expressions(node("TextureCoordinate", 200), "", mask, "UV")
     alpha = node("Multiply", 500)
     edit.connect_material_expressions(tint, "A", alpha, "A")
     edit.connect_material_expressions(mask, "", alpha, "B")
     edit.connect_material_property(bright, "", P.MP_EMISSIVE_COLOR)
     edit.connect_material_property(alpha, "", P.MP_OPACITY)
-    edit.recompile_material(m)
-    assets.save_loaded_asset(m)
-    return m
+    return finish(m)
 
 
 def paper():
     """Confetti is real paper in the real sun, so it is lit."""
-    m = made("M_FxPaper", FX, unreal.Material, unreal.MaterialFactoryNew())
-    edit.delete_all_material_expressions(m)
-    m.set_editor_property("two_sided", True)
+    m = material("M_FxPaper", lit=True)
     m.set_editor_property("used_with_niagara_sprites", True)
     tint = edit.create_material_expression(m, unreal.MaterialExpressionParticleColor, -400, 0)
     rough = edit.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 200)
     rough.set_editor_property("r", 0.5)
     edit.connect_material_property(tint, "", P.MP_BASE_COLOR)
     edit.connect_material_property(rough, "", P.MP_ROUGHNESS)
-    edit.recompile_material(m)
-    assets.save_loaded_asset(m)
-    return m
+    return finish(m)
 
 
 def kind(short):
@@ -340,7 +343,7 @@ async def build(invoke):
     """Called from the Python toolset. Existing Niagara systems remain editable in the editor."""
     global call_tool
     call_tool = invoke
-    streak = glow("M_Ray", "float2 p = abs(UV - 0.5) * 2.0; return 1.0 - smoothstep(0.7, 1.0, p.x / max(1e-3, 1.0 - p.y * p.y));", "used_with_niagara_sprites")
+    streak = glow("M_Ray", "float2 p = abs(UV - 0.5) * 2.0; return 1.0 - smoothstep(0.7, 1.0, p.x / max(1e-3, 1.0 - p.y * p.y));")
     states = {}
     for key, asset in SYSTEMS.items():
         if assets.does_asset_exist(f"{FX}/{asset}"):
