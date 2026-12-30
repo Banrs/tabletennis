@@ -16,6 +16,9 @@ namespace Rally
 	/** Blade sweet spot relative to the feet, in player's axes. The server stands side-on. */
 	FVector2D HandPlace(bool bForehand, EStroke Stroke);
 
+	/** Which side of a player standing here the ball will come to. */
+	bool OnForehand(const FIntercept& Plan, const FVector2D& Feet, double Dir);
+
 	/** Neutral reach at a particular intercept, in the player's axes. */
 	FVector2D ReturnPlace(bool bForehand, const FVector& At);
 

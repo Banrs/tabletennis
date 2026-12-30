@@ -636,7 +636,7 @@ namespace Rally
 		const double Seconds = Real(Plan.Time);
 		const FVector2D Target(Plan.Position.X, Plan.Position.Y);
 		const FVector2D Feet = StanceAt(Rival, FMath::Max(0., Seconds));
-		Rival.bForehand = Plan.bFromSide ? Plan.Position.Y * Dir < 0. : (Target.Y - Feet.Y) * Dir > .21;
+		Rival.bForehand = OnForehand(Plan, Feet, Dir);
 		const double Run = FVector2D::Distance(Target, Feet + Dir * ReturnPlace(Rival.bForehand, Plan.Position));
 		// Return reads the court from the far end. Rotate the entire
 		// trajectory together so side spin and cross-court aim agree.

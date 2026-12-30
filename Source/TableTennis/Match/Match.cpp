@@ -469,9 +469,7 @@ namespace Rally
 		if (FarBounces == 1 && bServing && bTouchedNet)
 		{
 			Emit(EMatchEvent::Let, Hitter, Contact.Position);
-			Replay = 0.9;
-			Bodies[0].Plan = Bodies[1].Plan = {};
-			Bodies[0].Meeting = Bodies[1].Meeting = {};
+			PlayAgain();
 			return;
 		}
 		if (FarBounces == 1)
@@ -483,14 +481,19 @@ namespace Rally
 		if (FarBounces > 1) Award(Hitter, EPointReason::DoubleBounce);
 	}
 
+	void FMatch::PlayAgain()
+	{
+		Replay = .9;
+		Bodies[0].Plan = Bodies[1].Plan = {};
+		Bodies[0].Meeting = Bodies[1].Meeting = {};
+	}
+
 	void FMatch::Award(int32 Winner, EPointReason Reason)
 	{
 		if (Practising() && Winner == 0 && Hitter == 1)
 		{
 			// A faulty feed is a replay, never credit it as a successful receive.
-			Replay = .9;
-			Bodies[0].Plan = Bodies[1].Plan = {};
-			Bodies[0].Meeting = Bodies[1].Meeting = {};
+			PlayAgain();
 			return;
 		}
 		PointWinner = Winner;

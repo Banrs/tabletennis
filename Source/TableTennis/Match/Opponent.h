@@ -48,9 +48,7 @@ namespace Rally
 		ERivalLevel Level;
 		ERivalStyle Style;
 		double Acceleration;
-		double Speed = 2.85;
-		double Stretch = .46;
-		double Early = .17;
+		double Speed, Stretch, Early;
 		double LastLane = 0.;
 		int32 LastServe = INDEX_NONE;
 	};

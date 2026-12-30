@@ -40,6 +40,11 @@ namespace Rally
 		return bForehand ? FVector2D(0.485, 0.53) : FVector2D(0.435, -0.13);
 	}
 
+	bool OnForehand(const FIntercept& Plan, const FVector2D& Feet, double Dir)
+	{
+		return Plan.bFromSide ? Plan.Position.Y * Dir < 0. : (Plan.Position.Y - Feet.Y) * Dir > .21;
+	}
+
 	FVector2D ReturnPlace(bool bForehand, const FVector& At)
 	{
 		// Move the reach with the ball, so a change of animation label
@@ -179,7 +184,7 @@ namespace Rally
 			Body.bOpening = true;
 			Body.Stroke = EStroke::Loop;
 		}
-		Body.bForehand = Plan.bFromSide ? Plan.Position.Y * Dir < 0. : (Plan.Position.Y - Body.Position.Y) * Dir > 0.21;
+		Body.bForehand = OnForehand(Plan, Body.Position, Dir);
 	}
 
 	bool FMatch::ChooseWing(int32 Player, const FVector& At, bool bPreferred, double Time, double Evidence) const

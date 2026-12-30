@@ -272,6 +272,8 @@ namespace Rally
 		bool Touches(int32 Player, const FVector& At, double Margin, FVector& On, double& Deep) const;
 		void Observe(const FBallContact& Contact, double Offset = 0.);
 		void BounceEvent(const FBallContact& Contact, double Offset);
+		/** The point does not count. The ball flies on for a moment before it is served again. */
+		void PlayAgain();
 		void Award(int32 Winner, EPointReason Reason);
 		void Emit(EMatchEvent Kind, int32 Player, const FVector& Position, double Strength = 0.) { Events.Add({ Kind, Player, Position, Strength }); }
 

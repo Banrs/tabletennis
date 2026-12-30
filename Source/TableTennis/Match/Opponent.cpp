@@ -6,6 +6,32 @@ namespace Rally
 {
 	namespace
 	{
+		/** What makes a level. The strokes, the rubber and the help with a shot are the same for everyone. */
+		struct FLevel
+		{
+			/** Court speed (m/s), lateral reach (m), tolerance of an early read and time to react (seconds). */
+			double Speed, Stretch, Early, Reaction;
+			/** How far to the side it aims, in metres, and how often away from the player. */
+			double Spread, Outside;
+			/** Size of its errors in timing, face and reach, and in direction. Sideways has its own size, because a ball
+			 * sent wide by mistake is hard work for a beginner. */
+			double Hands, Aim;
+			/** How hard it swings. It goes through the same curve as a phone, so it holds back a little. */
+			double Strength;
+			/** Where an arriving ball and a hard launch start to hurry it, and where they fully do, in m/s. */
+			double FastFrom, FastTo, HardFrom, HardTo;
+		};
+		// Tuned together so that a beginner wins about 65, 50 and 35% of points against the three levels.
+		// Expert is hard because of its pace, its aim and its reading of fast balls, not because it never errs. Fewer errors
+		// here would cost a beginner far more than a strong player. Fast balls hurry it less, or the strongest players would
+		// beat it too easily. Rally.Match.Rival checks the balance.
+		constexpr FLevel Levels[] = {
+			{ 2.04, .355, .115, .246, .35, .15, 1.95, 1.5, .76, 4.4, 10.2, 10.5, 20. },
+			{ 2.85, .46, .17, .207, .52, .34, 1.45, 1., .92, 4.4, 10.2, 10.5, 20. },
+			{ 3.28, .54, .215, .178, .61, .54, 1.9, .55, 1.08, 5.75, 13.5, 17., 29. },
+		};
+		const FLevel& LevelOf(ERivalLevel Level) { return Levels[int32(Level)]; }
+
 		// Weight only the strokes there is room to play. In particular,
 		// height alone doesn't make a fast, dipping return a put-away.
 		EStroke ChooseReturn(const FVector& At, double Pressure, double Seconds, bool bShort, bool bCut,
@@ -117,28 +143,15 @@ namespace Rally
 	}
 
 	FOpponent::FOpponent(ERivalLevel InLevel, ERivalStyle InStyle, double RunAcceleration)
-		: Level(InLevel), Style(InStyle), Acceleration(RunAcceleration)
+		: Level(InLevel), Style(InStyle), Acceleration(RunAcceleration), Speed(LevelOf(Level).Speed), Stretch(LevelOf(Level).Stretch), Early(LevelOf(Level).Early)
 	{
-		if (Level == ERivalLevel::Casual)
-		{
-			Speed = 2.04;
-			Stretch = .355;
-			Early = .115;
-		}
-		else if (Level == ERivalLevel::Expert)
-		{
-			Speed = 3.28;
-			Stretch = .54;
-			Early = .215;
-		}
 	}
 
 	double FOpponent::Reaction(FRandomStream& Random) const
 	{
 		// Real time, independent of flight speed. The incoming shot
 		// cannot cause an earlier response by carrying more pace.
-		const double Centre = Level == ERivalLevel::Casual ? .246 : Level == ERivalLevel::Expert ? .178 : .207;
-		return Centre + .035 * (Random.FRand() + Random.FRand() - 1.);
+		return LevelOf(Level).Reaction + .035 * (Random.FRand() + Random.FRand() - 1.);
 	}
 
 	double FOpponent::RunRange(double Seconds) const
@@ -153,8 +166,7 @@ namespace Rally
 		bool bForehand, bool bServe, FRandomStream& Random, int32 Shots)
 	{
 		FBotReply Result;
-		const bool bCasual = Level == ERivalLevel::Casual;
-		const bool bExpert = Level == ERivalLevel::Expert;
+		const FLevel& Skill = LevelOf(Level);
 		const FVector& At = Ball.Position;
 		// The reaction has already happened. Reserve time to plant before
 		// the strike, then compare the required travel with the available
@@ -162,12 +174,10 @@ namespace Rally
 		const double Range = RunRange(Seconds);
 		const double Stretching = FMath::SmoothStep(.42, 1.06, Run / (Range + Stretch));
 		const double Hurry = 1. - FMath::SmoothStep(.10, .34, Seconds);
-		const double Fast = bExpert ? FMath::SmoothStep(5.75, 13.5, Ball.Velocity.Size()) :
-			FMath::SmoothStep(4.4, 10.2, Ball.Velocity.Size());
+		const double Fast = FMath::SmoothStep(Skill.FastFrom, Skill.FastTo, Ball.Velocity.Size());
 		// A flat put-away can lose half its speed before reaching the
 		// receiver. The first part of the flight still costs preparation.
-		// Fast balls hurry an Expert less, here and above, or the strongest players would beat it too easily.
-		const double Attack = bExpert ? FMath::SmoothStep(17., 29., LaunchSpeed) : FMath::SmoothStep(10.5, 20., LaunchSpeed);
+		const double Attack = FMath::SmoothStep(Skill.HardFrom, Skill.HardTo, LaunchSpeed);
 		const double Pressure = 1. - (1. - .88 * Stretching) * (1. - .78 * Hurry) *
 			(1. - .60 * Fast) * (1. - .62 * Attack);
 		const double Top = TopSpin(Ball.Velocity, Ball.Spin);
@@ -177,14 +187,13 @@ namespace Rally
 		// Aim from the position that can actually be reached. Under
 		// pressure leave room on both sides of the line. Mix a ball at
 		// the elbow with changes of direction and angles into space.
-		const double Spread = (bExpert ? .61 : bCasual ? .35 : .52) * (1. - .24 * Pressure);
+		const double Spread = Skill.Spread * (1. - .24 * Pressure);
 		const double Elbow = FMath::Clamp(OpponentY + .16, -Spread, Spread);
 		const double Opposite = OpponentY < 0. ? Spread : -Spread;
 		const double Cross = -FMath::Clamp(At.Y, -Spread, Spread);
 		const double Pick = Random.FRand();
-		const double Outside = bExpert ? .54 : bCasual ? .15 : .34;
-		double Lane = Pick < Outside ? Opposite :
-			Pick < Outside + .22 ? Elbow : Pick < Outside + .34 ? Cross :
+		double Lane = Pick < Skill.Outside ? Opposite :
+			Pick < Skill.Outside + .22 ? Elbow : Pick < Skill.Outside + .34 ? Cross :
 			(LastLane < 0. ? Spread : -Spread) * Random.FRandRange(.32, 1.);
 		Lane += Random.FRandRange(-.082, .082);
 		LastLane = Lane;
@@ -194,21 +203,13 @@ namespace Rally
 		// Nobody pushes the ball back for ever. As a rally goes on it swings harder, so somebody wins the point.
 		// It does not miss more as well. Strong players have the longest rallies, so only they would gain.
 		const double Eager = FMath::SmoothStep(5., 18., double(Shots));
-		// Tuned together with Strength so that a beginner wins about 65, 50 and 35% of points against the three levels.
-		// Expert is hard because of its pace, its aim and its reading of fast balls, not because it never errs. Fewer errors
-		// here would cost a beginner far more than a strong player. Rally.Match.Rival checks the balance.
-		const double Hands = bCasual ? 1.95 : bExpert ? 1.9 : 1.45;
-		// Sideways error has its own size, because a ball sent wide by mistake is hard work for a beginner.
-		const double Aim = bCasual ? 1.5 : bExpert ? .55 : 1.;
-		const double Yaw = Phone::YawFor(-Lane, -At.Y) + Bell() * Aim * (.045 + .10 * Pressure);
-		// The computer swings through the same curve as a phone, so it holds back a little.
-		const double Strength = bCasual ? .76 : bExpert ? 1.08 : .92;
+		const double Yaw = Phone::YawFor(-Lane, -At.Y) + Bell() * Skill.Aim * (.045 + .10 * Pressure);
 		const double Intent = Style == ERivalStyle::Attacker ? 1.085 : Style == ERivalStyle::Defender ? .90 : 1.;
-		const double Effort = Strength * Intent * Random.FRandRange(.90, 1.09) * (1. - .22 * Pressure) * (1. + .2 * Eager);
+		const double Effort = Skill.Strength * Intent * Random.FRandRange(.90, 1.09) * (1. - .22 * Pressure) * (1. + .2 * Eager);
 		FSwing& Swing = Result.Swing;
 		Swing.Intent = Kind;
 		Swing.Velocity = StrokeMotion(Kind, Yaw, Effort);
-		Swing.Face = StrokeFace(Kind, Yaw, Bell() * Hands * (.12 + .30 * Pressure)) * (bForehand ? 1. : -1.);
+		Swing.Face = StrokeFace(Kind, Yaw, Bell() * Skill.Hands * (.12 + .30 * Pressure)) * (bForehand ? 1. : -1.);
 		Swing.bForehand = bForehand;
 		Swing.bFinished = true;
 		// Give ground for a cut or lob. Keep the short strokes in
@@ -219,11 +220,11 @@ namespace Rally
 			Kind == EStroke::Block ? -.036 - .038 * Fast :
 			Kind == EStroke::Push || Kind == EStroke::Flick ? -.036 :
 			Style == ERivalStyle::Attacker ? -.033 : Style == ERivalStyle::Defender ? .041 : 0.;
-		const double Error = Bell() * Hands * (.030 + .085 * Pressure) * (bServe ? .67 : 1.);
+		const double Error = Bell() * Skill.Hands * (.030 + .085 * Pressure) * (bServe ? .67 : 1.);
 		Result.In = FMath::Max(PrepareTime(Kind), Seconds + Set + Error);
 		// One imperfect read of where the ball will be. A graze, a clean hit and a miss are all
 		// outcomes of the same sweep. A block is the easiest way to get something on a fast ball.
-		const double Reach = (.024 + .050 * Pressure) * (Kind == EStroke::Block ? .8 : 1.) * FMath::Sqrt(Hands);
+		const double Reach = (.024 + .050 * Pressure) * (Kind == EStroke::Block ? .8 : 1.) * FMath::Sqrt(Skill.Hands);
 		Result.Offset.X = Bell() * Reach;
 		Result.Offset.Y = Bell() * Reach;
 		return Result;
