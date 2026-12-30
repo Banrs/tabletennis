@@ -105,8 +105,14 @@ def check(path, both, openers=False, wrists=False):
         def toe(frame, side):
             return pos(frame, "ball_" + side)
 
-        def upper(frame):
-            return tuple(e - s for s, e in zip(pos(frame, "upperarm_r"), pos(frame, "lowerarm_r")))
+        def upper(frame, side="r"):
+            return difference(pos(frame, "lowerarm_" + side), pos(frame, "upperarm_" + side))
+
+        def lower(frame, side="r"):
+            return difference(pos(frame, "hand_" + side), pos(frame, "lowerarm_" + side))
+
+        def blade_speed(frame):
+            return .01 * dist(pos(frame, "blade"), pos(frame - 1, "blade")) / intervals[frame]
 
         def within(frame, name, value, low, high):
             lo, hi = ranges.get(name, (value, value))
@@ -123,7 +129,7 @@ def check(path, both, openers=False, wrists=False):
         def wrist_direction(frame):
             # The grip is rigid in the hand. Express the forearm in that
             # frame so that a shoulder turn alone can't pass as wrist motion.
-            arm = difference(pos(frame, "hand_r"), pos(frame, "lowerarm_r"))
+            arm = lower(frame)
             axes = blade_axes(frame)
             return tuple(sum(a * b for a, b in zip(arm, axes[j:j+3])) for j in (0, 3, 6))
 
@@ -168,7 +174,7 @@ def check(path, both, openers=False, wrists=False):
             # Check the whole low arc. A straight arm for one frame can hide
             # a second fold as the blade passes the hip.
             low = range(load, max(load, nearest_frame(times[hit] - .11)) + 1)
-            elbow = max(joint_angle(upper(t), difference(pos(t, "hand_r"), pos(t, "lowerarm_r"))) for t in low)
+            elbow = max(joint_angle(upper(t), lower(t)) for t in low)
             rise = pos(hit, "pelvis")[2] - pos(load, "pelvis")[2]
             travel = sum(relative(hit, foot)[1] - relative(load, foot)[1] for foot in ("foot_l", "foot_r")) / 2.
             if elbow > 52. or rise < 3. or travel < 5.:
@@ -287,9 +293,8 @@ def check(path, both, openers=False, wrists=False):
                 # at full extension. A tenth of a degree covers CSV rounding.
                 down = difference(pos(frame, "pelvis"), pos(frame, "neck_01"))
                 for side in "rl":
-                    arm = difference(pos(frame, "lowerarm_" + side), pos(frame, "upperarm_" + side))
-                    forearm = difference(pos(frame, "hand_" + side), pos(frame, "lowerarm_" + side))
-                    within(frame, side + " elbow flexion", joint_angle(arm, forearm),
+                    arm = upper(frame, side)
+                    within(frame, side + " elbow flexion", joint_angle(arm, lower(frame, side)),
                            9.9 if side == "r" else 0., 144.1 if side == "r" else 145.)
                     within(frame, side + " shoulder elevation", joint_angle(down, arm), 0., 165.)
                     if f"thigh_{side}{player}.x" in row:
@@ -373,8 +378,7 @@ def check(path, both, openers=False, wrists=False):
                 # racket rises. Check both sides of contact, on either court.
                 for t in range(nearest_frame(times[frame] - .09),
                                min(len(rows), nearest_frame(times[frame] + .055) + 1)):
-                    forearm = difference(pos(t, "hand_r"), pos(t, "lowerarm_r"))
-                    arm = upper(t)
+                    arm, forearm = upper(t), lower(t)
                     if joint_angle(arm, forearm) >= 30.:
                         within(t, "opening loop outward tilt", elbow_plane(arm, forearm), -90., 45.)
             if float(row[f"raiseL{player}"]) + float(row[f"raiseR{player}"]) > .12:
@@ -418,8 +422,7 @@ def check(path, both, openers=False, wrists=False):
                     across = .01 * dist(pos(first, "blade"), pos(last, "blade")) / (times[last] - times[first])
                     draw_speeds.append(across)
                     begin = max(start + 1, nearest_frame(times[pivot] - .17))
-                    peak = max(.01 * dist(pos(t, "blade"), pos(t - 1, "blade")) / intervals[t]
-                               for t in range(begin, pivot + 1))
+                    peak = max(map(blade_speed, range(begin, pivot + 1)))
                     if across < max(.80, .40 * peak):
                         errors.append(f"frame {pivot}, P{player + 1} service checked at full draw "
                                       f"({across:.2f} m/s across the turn after {peak:.2f} m/s)")
@@ -445,8 +448,7 @@ def check(path, both, openers=False, wrists=False):
                     elapsed = times[frame] - times[t]
                     if elapsed > .215:
                         break
-                    speed = .01 * dist(pos(t, "blade"), pos(t - 1, "blade")) / intervals[t]
-                    approach.append((t, elapsed, speed))
+                    approach.append((t, elapsed, blade_speed(t)))
                 peak = 0.
                 for t, before, speed in reversed(approach):
                     if .025 - 1.e-6 <= before <= .135 + 1.e-6:
