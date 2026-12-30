@@ -47,14 +47,15 @@ void FRallyOptions::Load()
 
 void FRallyOptions::Save() const
 {
-	GConfig->SetInt(Section, TEXT("Music"), Music, GGameUserSettingsIni);
-	GConfig->SetInt(Section, TEXT("Sound"), Sound, GGameUserSettingsIni);
-	GConfig->SetInt(Section, TEXT("Pace"), Pace, GGameUserSettingsIni);
-	GConfig->SetInt(Section, TEXT("Rival"), Rival, GGameUserSettingsIni);
-	GConfig->SetInt(Section, TEXT("RivalStyle"), RivalStyle, GGameUserSettingsIni);
-	GConfig->SetInt(Section, TEXT("ReturnCue"), ReturnCue, GGameUserSettingsIni);
-	GConfig->SetInt(Section, TEXT("Length"), Length, GGameUserSettingsIni);
-	GConfig->SetInt(Section, TEXT("Picture"), Picture, GGameUserSettingsIni);
+	const auto Write = [](const TCHAR* Key, int32 Value) { GConfig->SetInt(Section, Key, Value, GGameUserSettingsIni); };
+	Write(TEXT("Music"), Music);
+	Write(TEXT("Sound"), Sound);
+	Write(TEXT("Pace"), Pace);
+	Write(TEXT("Rival"), Rival);
+	Write(TEXT("RivalStyle"), RivalStyle);
+	Write(TEXT("ReturnCue"), ReturnCue);
+	Write(TEXT("Length"), Length);
+	Write(TEXT("Picture"), Picture);
 	GConfig->SetBool(Section, TEXT("FullScreen"), bFullScreen, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

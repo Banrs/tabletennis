@@ -814,10 +814,7 @@ void ARallyPlayer::FollowHand(const FMatch& Match, int32 Player, const FPaddlePo
 	Rotation = (FQuat::Slerp(FQuat::Identity, HandTurn, Before) * Rotation).GetNormalized();
 
 	FreeArc = FMath::SmoothStep(0., .023, FMath::Abs(Seconds) - FStrokeTiming::LeadIn);
-	const FVector OnCourt = CourtFrame.InverseTransformPosition(Centre) * .01;
-	Centre += CourtFrame.TransformVectorNoScale(TableClearance(OnCourt, CourtFrame.InverseTransformVectorNoScale(Rotation.GetAxisX()), 0.)) * (100. * FreeArc);
-	BladeSpeed = Delta > 1.e-5 ? ((Centre - BladeOf(PaddleTarget)) / Delta).GetClampedToMaxSize(750.) : FVector::ZeroVector;
-	PaddleTarget = FTransform(Rotation, Centre - Rotation.GetAxisZ() * BladeCentre);
+	PlacePaddle(Centre, Rotation, CourtFrame, 0., Delta);
 	PhoneOffset = ReachOffset = ArmLead = FVector::ZeroVector;
 	PhoneTurn = FQuat::Identity;
 	ForehandRoom = 0.;
@@ -1283,16 +1280,20 @@ void ARallyPlayer::UpdatePaddle(const FMatch& Match, int32 Player, const FPlayer
 	}
 	// The swept interval already includes table clearance. Apply it once to
 	// the free portion of the arm arc, joining the simulation at each end.
-	const double Free = bApproach || bThrough ?
+	FreeArc = bApproach || bThrough ?
 		FMath::SmoothStep(0., .023, FMath::Max(-Into - Seconds, Seconds - OutOf)) : 1.;
-	FreeArc = Free;
-	if (Free > 0.)
+	const double Skim = Stage == EStage::Through && (State.Path.Kind == EStroke::Chop || State.Path.Kind == EStroke::Push)
+		? .030 * FMath::SmoothStep(.015, .103, SinceSwing) : 0.;
+	PlacePaddle(Centre, Rotation, CourtFrame, Skim, Delta);
+}
+
+void ARallyPlayer::PlacePaddle(FVector Centre, const FQuat& Rotation, const FTransform& CourtFrame, double Skim, double Delta)
+{
+	if (FreeArc > 0.)
 	{
 		const FVector Local = CourtFrame.InverseTransformPosition(Centre) * .01;
 		const FVector Normal = CourtFrame.InverseTransformVectorNoScale(Rotation.GetAxisX());
-		const double Skim = Stage == EStage::Through && (State.Path.Kind == EStroke::Chop || State.Path.Kind == EStroke::Push)
-			? .030 * FMath::SmoothStep(.015, .103, SinceSwing) : 0.;
-		Centre += CourtFrame.TransformVectorNoScale(TableClearance(Local, Normal, Skim)) * (100. * Free);
+		Centre += CourtFrame.TransformVectorNoScale(TableClearance(Local, Normal, Skim)) * (100. * FreeArc);
 	}
 	BladeSpeed = Delta > 1.e-5 ? ((Centre - BladeOf(PaddleTarget)) / Delta).GetClampedToMaxSize(750.) : FVector::ZeroVector;
 	PaddleTarget = FTransform(Rotation, Centre - Rotation.GetAxisZ() * BladeCentre);

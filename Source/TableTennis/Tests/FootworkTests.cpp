@@ -1,14 +1,31 @@
+#include "Misc/AutomationTest.h"
+
 #if WITH_DEV_AUTOMATION_TESTS
 
-#include "Misc/AutomationTest.h"
 #include "World/Footwork.h"
 #include "World/StrokeTiming.h"
 
 using namespace Rally;
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrokeReleaseTest, "Rally.Body.StrokeRelease",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+namespace
+{
+	constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 
+	/** Commits to a swing this many frames before the ball. It must speed up without a hold and arrive on time. */
+	void Commit(FAutomationTestBase& Test, const FStrokeTiming& Timing, int32 Frames, double Fps)
+	{
+		double At = Timing.Prepare(Frames / Fps);
+		for (int32 I = Frames - 1; I >= 0; --I)
+		{
+			const double Next = Timing.Advance(At, I / Fps, 1. / Fps, false);
+			Test.TestTrue(TEXT("Accelerate continuously once a swing is committed"), Next > At);
+			At = Next;
+		}
+		Test.TestEqual(TEXT("Contact on time, whatever the load"), At, Timing.Contact, 1.e-6);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrokeReleaseTest, "Rally.Body.StrokeRelease", TestFlags)
 bool FStrokeReleaseTest::RunTest(const FString&)
 {
 	// Compare equally fast shots. A short contact must not borrow the
@@ -32,9 +49,7 @@ bool FStrokeReleaseTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrokePreparationTest, "Rally.Body.ShotPreparation",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrokePreparationTest, "Rally.Body.ShotPreparation", TestFlags)
 bool FStrokePreparationTest::RunTest(const FString&)
 {
 	// Authored timing marks at 60 Hz. Compare at the same ball deadlines.
@@ -62,23 +77,13 @@ bool FStrokePreparationTest::RunTest(const FString&)
 				TestTrue(TEXT("Preparation never rewinds or plays a hit by itself"), At >= Last && At < Timing.Contact);
 				Last = At;
 			}
-			for (int32 Frames : { 2, 4, 8, 12 })
-			{
-				double At = Timing.Prepare(Frames / Fps);
-				for (int32 I = Frames - 1; I >= 0; --I)
-				{
-					const double Next = Timing.Advance(At, I / Fps, 1. / Fps, false);
-					TestTrue(TEXT("Accelerate continuously once a swing is committed"), Next > At);
-					At = Next;
-				}
-				TestEqual(TEXT("Changing the load never shifts the hit"), At, Timing.Contact, 1.e-6);
-			}
+			for (int32 Frames : { 2, 4, 8, 12 }) Commit(*this, Timing, Frames, Fps);
 		}
 	}
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceTimingTest, "Rally.Body.ServiceTiming", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceTimingTest, "Rally.Body.ServiceTiming", TestFlags)
 bool FServiceTimingTest::RunTest(const FString&)
 {
 	const FStrokeTiming Motion{ 66. / 60., 75. / 60., 86. / 60., 123. / 60. };
@@ -159,7 +164,7 @@ bool FServiceTimingTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrokeTimingTest, "Rally.Body.StrokeTiming", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrokeTimingTest, "Rally.Body.StrokeTiming", TestFlags)
 bool FStrokeTimingTest::RunTest(const FString&)
 {
 	double Last = FStrokeTiming::Travel(-.201);
@@ -208,27 +213,13 @@ bool FStrokeTimingTest::RunTest(const FString&)
 		TestTrue(TEXT("Keep moving as the ball closes"), Motion.Prepare(0.1) > Motion.Prepare(0.25));
 		TestEqual(TEXT("Keep the follow-through"), Motion.Recovery(Motion.Follow), 1.);
 		TestEqual(TEXT("Back in guard before stopping"), Motion.Recovery(Motion.Length), 0.);
-		for (const int32 Fps : { 30, 60, 120 })
-		{
-			const double Delta = 1. / Fps;
-			for (const double Lead : { 0.1, 0.2, 0.5 })
-			{
-				double At = Motion.Prepare(Lead);
-				for (int32 Frame = FMath::RoundToInt(Lead * Fps) - 1; Frame >= 0; --Frame)
-				{
-					const double Next = Motion.Advance(At, Frame * Delta, Delta, false);
-					TestTrue(TEXT("No hold or rewind during a committed stroke"), Next > At);
-					At = Next;
-				}
-				TestEqual(TEXT("Contact on time"), At, Motion.Contact, 1.e-6);
-			}
-		}
+		for (const double Fps : { 30., 60., 120. })
+			for (const double Lead : { 0.1, 0.2, 0.5 }) Commit(*this, Motion, FMath::RoundToInt(Lead * Fps), Fps);
 	}
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFootworkTest, "Rally.Body.Footwork", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFootworkTest, "Rally.Body.Footwork", TestFlags)
 /** Runs a player around at match speeds, opening up for forehands on the way, and checks that planted feet stay put and the body stays over them. */
 bool FFootworkTest::RunTest(const FString&)
 {
@@ -283,8 +274,7 @@ bool FFootworkTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWidePlantTest, "Rally.Body.WidePlant", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWidePlantTest, "Rally.Body.WidePlant", TestFlags)
 bool FWidePlantTest::RunTest(const FString&)
 {
 	for (const double Frame : { 1. / 30., 1. / 60., 1. / 120. })
@@ -332,8 +322,7 @@ bool FWidePlantTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceFootworkTest, "Rally.Body.ServiceFootwork", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FServiceFootworkTest, "Rally.Body.ServiceFootwork", TestFlags)
 bool FServiceFootworkTest::RunTest(const FString&)
 {
 	for (const double Frame : { 1. / 30., 1. / 60., 1. / 120. })
