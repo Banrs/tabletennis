@@ -11,6 +11,25 @@ namespace Rally::Tests
 {
 	namespace
 	{
+		constexpr auto TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+		/** The middle of the blade from the grip, in centimetres. */
+		const FVector Blade(0., 0., 100. * Court::GripToBlade);
+		/** The racket in the hand, and the forearm of a straight wrist in the hand's axes. */
+		const FTransform Grip(FVector(3.62, 5.38, 3.28));
+		const FVector Neutral = FVector(-.09, .674, .734).GetSafeNormal();
+
+		/** How far the elbow may turn in a frame, as the game sets it. */
+		double FreeTurn(double Hz) { return 1. - FMath::Cos(16. / Hz); }
+
+		/** A player facing along X with the arm hanging. */
+		FArm Hanging()
+		{
+			FArm Arm{ FVector(0., 0., 136.), FVector(0., .13, -1.).GetSafeNormal(), FVector(.72, .67, .19).GetSafeNormal(), 26.5, 22.8 };
+			Arm.Out = FVector::YAxisVector;
+			Arm.Forward = FVector::XAxisVector;
+			return Arm;
+		}
+
 		/** Where the elbow is from the shoulder, from the bone lengths alone, so the solver never checks itself. */
 		FVector ElbowFrom(const FArm& Arm, const FVector& Wrist, const FVector& Pole)
 		{
@@ -20,9 +39,7 @@ namespace Rally::Tests
 		}
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFreeHandClearanceTest, "Rally.Body.FreeHandClearance",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFreeHandClearanceTest, "Rally.Body.FreeHandClearance", TestFlags)
 	bool FFreeHandClearanceTest::RunTest(const FString&)
 	{
 		// Free wrist and knuckle measured on the return to backhand guard.
@@ -41,9 +58,7 @@ namespace Rally::Tests
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJointRangeTest, "Rally.Body.JointRange",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJointRangeTest, "Rally.Body.JointRange", TestFlags)
 	bool FJointRangeTest::RunTest(const FString&)
 	{
 		// Deliberately request folded, straight and unreachable wrists on
@@ -87,17 +102,14 @@ namespace Rally::Tests
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArmFitTest, "Rally.Body.GripAndElbow",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArmFitTest, "Rally.Body.GripAndElbow", TestFlags)
 	bool FArmFitTest::RunTest(const FString&)
 	{
 		// The grip is offset from the wrist and the blade. This test includes the
 		// real lever and makes a rotation around the wrong pivot observable.
 		const FArm Arm{ FVector(0., 0., 120.), FVector(0., 0.18, -0.98),
 			FVector(0.0643, -0.6989, 0.7123).GetSafeNormal(), 26.5, 22.8 };
-		const FTransform Offset(FQuat::Identity, FVector(3.62, -5.38, 3.28));
-		const FVector Centre(0., 0., 100. * Court::GripToBlade);
+		const FTransform Offset(FVector(3.62, -5.38, 3.28));
 		FRandomStream Sequence(307);
 		double Worst = 0.;
 		for (int32 I = 0; I < 2000; ++I)
@@ -109,23 +121,18 @@ namespace Rally::Tests
 			const FTransform Before = Offset * Hand;
 			const FTransform After = Offset * Solved.Hand;
 			if (!TestTrue(TEXT("Elbow and wrist remain finite"), !Solved.Hand.ContainsNaN() && !Solved.ElbowPole.ContainsNaN() && FMath::IsFinite(Solved.Bend))) break;
-			Worst = FMath::Max(Worst, FVector::Dist(Before.TransformPosition(Centre), After.TransformPosition(Centre)));
+			Worst = FMath::Max(Worst, FVector::Dist(Before.TransformPosition(Blade), After.TransformPosition(Blade)));
 			if (!TestTrue(TEXT("Keep the chosen face"), Before.GetUnitAxis(EAxis::X).Equals(After.GetUnitAxis(EAxis::X), 1.e-6))) break;
 		}
 		TestTrue(TEXT("Exact disc centre through forearm roll"), Worst < 1.e-5);
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpeningGripTest, "Rally.Body.OpeningGrip",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpeningGripTest, "Rally.Body.OpeningGrip", TestFlags)
 	bool FOpeningGripTest::RunTest(const FString&)
 	{
 		// Representative low forehand just before contact. Work in the
 		// racket's rest axes so the fitted wrist offset is explicit.
-		const FTransform Grip(FVector(3.62, 5.38, 3.28));
-		const FVector Centre(0., 0., Court::GripToBlade * 100.);
-		const FVector Neutral = FVector(-.09, .674, .734).GetSafeNormal();
 		for (double Dir : { -1., 1. })
 		{
 			const FVector Normal = FVector(Dir, -.01 * Dir, -.09).GetSafeNormal();
@@ -136,7 +143,7 @@ namespace Rally::Tests
 			Arm.ForehandLoad = .44;
 			Arm.Forward = Dir * FVector::ForwardVector;
 			Arm.Out = Dir * FVector::RightVector;
-			const FTransform Hand(Pose, Target - Pose.RotateVector(Centre + Grip.GetLocation()));
+			const FTransform Hand(Pose, Target - Pose.RotateVector(Blade + Grip.GetLocation()));
 			const FReach Reach = FitPlayingArm(Arm, Hand, Grip);
 			const FTransform Disc = Grip * Reach.Hand;
 			AddInfo(FString::Printf(TEXT("Low brush, shaft Z %.3f, bend %.1f deg"), Disc.GetUnitAxis(EAxis::Z).Z,
@@ -144,21 +151,17 @@ namespace Rally::Tests
 			TestTrue(TEXT("A low brush leads with the hand, leaving the tip beside it"),
 				FMath::Abs(Disc.GetUnitAxis(EAxis::Z).Z) < .24 && Reach.Bend < FMath::DegreesToRadians(40.));
 			TestTrue(TEXT("Rolling the handle leaves the impact face and position untouched"),
-				Disc.GetUnitAxis(EAxis::X).Equals(Normal, 1.e-5) && Disc.TransformPosition(Centre).Equals(Target, 1.e-5));
+				Disc.GetUnitAxis(EAxis::X).Equals(Normal, 1.e-5) && Disc.TransformPosition(Blade).Equals(Target, 1.e-5));
 		}
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpeningElbowTest, "Rally.Body.OpeningElbow",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOpeningElbowTest, "Rally.Body.OpeningElbow", TestFlags)
 	bool FOpeningElbowTest::RunTest(const FString&)
 	{
 		// Shoulder-relative approach, impact and release from a long cut.
 		// A plausible flexion alone still permits the elbow to wind across
 		// the chest and the forearm to point sideways at impact.
-		const FTransform Grip(FVector(3.62, 5.38, 3.28));
-		const FVector Blade(0., 0., Court::GripToBlade * 100.);
 		struct FSample { FVector Target, Normal, Out; };
 		const FSample Samples[] = {
 			{ {15.9,42.5,-30.4}, {.97,-.17,-.17}, {-.68,.73,.06} },
@@ -172,8 +175,7 @@ namespace Rally::Tests
 		for (double Direction : { 1., -1. })
 		{
 			const FVector Facing(Direction, Direction, 1.);
-			FArm Arm{ FVector::ZeroVector, FVector::DownVector,
-				FVector(-.09, .674, .734).GetSafeNormal(), 26.48, 22.75 };
+			FArm Arm{ FVector::ZeroVector, FVector::DownVector, Neutral, 26.48, 22.75 };
 			Arm.Opening = 1.;
 			for (const auto& Sample : Samples)
 			{
@@ -193,33 +195,28 @@ namespace Rally::Tests
 				TestTrue(TEXT("Blade stays on its path"), (Grip * Fit.Hand).TransformPosition(Blade).Equals(Target, .05));
 				Arm.LastUpper = Elbow.GetSafeNormal();
 				Arm.LastShaft = (Grip * Fit.Hand).GetUnitAxis(EAxis::Z);
-				Arm.FreeTurn = 1. - FMath::Cos(16. / 60.);
+				Arm.FreeTurn = FreeTurn(60.);
 			}
 		}
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDiagonalLoopTest, "Rally.Body.DiagonalLoop",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDiagonalLoopTest, "Rally.Body.DiagonalLoop", TestFlags)
 	bool FDiagonalLoopTest::RunTest(const FString&)
 	{
 		// A wide opening in the mixed-shot replay. The rubber faces
 		// across the court but is almost square to the turned shoulders.
-		const FTransform Grip(FVector(3.62, 5.38, 3.28));
-		const FVector Blade(0., 0., 100. * Court::GripToBlade);
 		for (double Dir : { -1., 1. })
 		{
 			const FVector Side(Dir, Dir, 1.);
-			FArm Arm{ FVector::ZeroVector, FVector::DownVector,
-				FVector(-.09, .674, .734).GetSafeNormal(), 27.84, 23.92 };
+			FArm Arm{ FVector::ZeroVector, FVector::DownVector, Neutral, 27.84, 23.92 };
 			Arm.Opening = 1.;
 			Arm.CourtRight = Dir * FVector::RightVector;
 			Arm.Out = Side * FVector(-.456, .885, -.092).GetSafeNormal();
 			Arm.Forward = Side * FVector(.813, .373, -.447).GetSafeNormal();
 			Arm.LastUpper = Side * FVector(.591, -.244, -.769).GetSafeNormal();
 			Arm.LastShaft = Side * FVector(-.439, .866, .240).GetSafeNormal();
-			Arm.FreeTurn = 1. - FMath::Cos(16. / 60.);
+			Arm.FreeTurn = FreeTurn(60.);
 			const FVector Target = Side * FVector(14.925, 35.142, -18.284);
 			const FVector Normal = Side * FVector(.828, .500, -.253).GetSafeNormal();
 			const FQuat Rotation = FRotationMatrix::MakeFromXZ(Normal, Arm.LastShaft).ToQuat();
@@ -234,21 +231,15 @@ namespace Rally::Tests
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArmTransferTest, "Rally.Body.ElbowTransfer",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArmTransferTest, "Rally.Body.ElbowTransfer", TestFlags)
 	bool FArmTransferTest::RunTest(const FString&)
 	{
 		// Isolate the elbow circle. Put the disc centre on the wrist so that
 		// only the wrist angle, not the reach, changes as the face rolls.
-		const FVector Centre(0., 0., 100. * Court::GripToBlade);
-		const FTransform Grip(-Centre);
+		const FTransform Centred(-Blade);
 		for (const double Hz : {30., 60., 120.})
 		{
-			FArm Arm{ FVector(0., 0., 136.), FVector(0., .13, -1.).GetSafeNormal(),
-				FVector(.72, .67, .19).GetSafeNormal(), 26.5, 22.8 };
-			Arm.Out = FVector::YAxisVector;
-			Arm.Forward = FVector::XAxisVector;
+			FArm Arm = Hanging();
 			double Worst = 0., Closest = Arm.Upper;
 			for (int32 I = 0; I <= Hz; ++I)
 			{
@@ -256,7 +247,7 @@ namespace Rally::Tests
 				const double T = (1. - FMath::Cos(UE_DOUBLE_PI * I / Hz)) * .5;
 				const FTransform Hand(FQuat(Arm.Forward, .65 - 1.15 * T),
 					Arm.Shoulder + FVector(31., 18. - 41. * T, -9.));
-				const FReach Fit = FitPlayingArm(Arm, Hand, Grip);
+				const FReach Fit = FitPlayingArm(Arm, Hand, Centred);
 				const FVector Elbow = ElbowFrom(Arm, Fit.Hand.GetLocation(), Fit.ElbowPole);
 				const FVector Upper = Elbow.GetSafeNormal();
 				if (!TestEqual(TEXT("Humerus length"), Elbow.Size(), Arm.Upper, 1.e-5)) break;
@@ -266,7 +257,7 @@ namespace Rally::Tests
 				Closest = FMath::Min(Closest, FMath::Max(Elbow.X, Elbow.Y));
 				if (I) Worst = FMath::Max(Worst, FMath::RadiansToDegrees(FMath::Acos(Upper | Arm.LastUpper)));
 				Arm.LastUpper = Upper;
-				Arm.FreeTurn = 1. - FMath::Cos(16. / Hz);
+				Arm.FreeTurn = FreeTurn(Hz);
 			}
 			AddInfo(FString::Printf(TEXT("%.0f Hz elbow clearance %.2f cm, max turn %.2f deg"), Hz, Closest, Worst));
 			TestTrue(TEXT("Elbow comes around the ribs"), Closest >= 7.);
@@ -275,20 +266,15 @@ namespace Rally::Tests
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArmEaseTest, "Rally.Body.ArmChangesItsMindSmoothly",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArmEaseTest, "Rally.Body.ArmChangesItsMindSmoothly", TestFlags)
 	bool FArmEaseTest::RunTest(const FString&)
 	{
 		// The fit may jump between two arms that are nearly as good. The drawn one has to travel, and must not drag on the racket.
-		const FTransform Grip(FVector(0., 0., -100. * Court::GripToBlade));
-		const FVector Rubber(0., 0., 100. * Court::GripToBlade);
+		const FTransform Centred(-Blade);
 		for (const double AtBall : { 0., 1. })
 		for (const double Hz : { 30., 60., 120. })
 		{
-			FArm Arm{ FVector(0., 0., 136.), FVector(0., .13, -1.).GetSafeNormal(), FVector(.72, .67, .19).GetSafeNormal(), 26.5, 22.8 };
-			Arm.Out = FVector::YAxisVector;
-			Arm.Forward = FVector::XAxisVector;
+			FArm Arm = Hanging();
 			Arm.ContactWeight = AtBall;
 			FArmEase Ease;
 			FVector LastElbow = FVector::ZeroVector, LastGoal = FVector::ZeroVector;
@@ -302,22 +288,16 @@ namespace Rally::Tests
 				// The choice flips four times a second between an elbow that hangs and one that sticks out.
 				const bool bOut = (int32(4. * I / Hz) & 1) != 0;
 				Reach.ElbowPole = FVector::VectorPlaneProject(bOut ? FVector(0., 1., -.2) : FVector(0., .3, -1.), Axis).GetSafeNormal();
-				const auto Elbow = [&](const FVector& Wrist, const FVector& Pole)
-				{
-					const FVector D = Wrist - Arm.Shoulder;
-					const double Along = (D.SizeSquared() + FMath::Square(Arm.Upper) - FMath::Square(Arm.Lower)) / (2. * D.Size());
-					return Arm.Shoulder + D.GetSafeNormal() * Along + Pole * FMath::Sqrt(FMath::Max(0., FMath::Square(Arm.Upper) - Along * Along));
-				};
-				const FVector Goal = Elbow(Reach.Hand.GetLocation(), Reach.ElbowPole);
+				const FVector Goal = ElbowFrom(Arm, Reach.Hand.GetLocation(), Reach.ElbowPole);
 				FVector Slide = FVector::ZeroVector;
-				Ease.Settle(Arm, Hand, Grip, Reach, Slide, 1. / Hz);
-				const FVector Drawn = Elbow(Reach.Hand.GetLocation(), Reach.ElbowPole);
+				Ease.Settle(Arm, Hand, Centred, Reach, Slide, 1. / Hz);
+				const FVector Drawn = ElbowFrom(Arm, Reach.Hand.GetLocation(), Reach.ElbowPole);
 				if (I)
 				{
 					Raw = FMath::Max(Raw, FVector::Dist(Goal, LastGoal));
 					Worst = FMath::Max(Worst, FVector::Dist(Drawn, LastElbow) * Hz / 60.);
 				}
-				Off = FMath::Max(Off, FVector::Dist((Grip * Reach.Hand).TransformPosition(Rubber), (Grip * Hand).TransformPosition(Rubber)));
+				Off = FMath::Max(Off, FVector::Dist((Centred * Reach.Hand).TransformPosition(Blade), (Centred * Hand).TransformPosition(Blade)));
 				LastElbow = Drawn;
 				LastGoal = Goal;
 			}
@@ -330,9 +310,7 @@ namespace Rally::Tests
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHairSwingTest, "Rally.Body.HairTrails",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHairSwingTest, "Rally.Body.HairTrails", TestFlags)
 	bool FHairSwingTest::RunTest(const FString&)
 	{
 		// A quick step to the side and a stop, at three frame rates.
@@ -365,15 +343,16 @@ namespace Rally::Tests
 			}
 			TestTrue(TEXT("It never goes through the back"), Ahead < 8.01);
 			// Bend over. It falls onto the back and stays there.
+			const auto BendOver = [&] { Hair.Update(FVector(60., 80., 119.), FVector(60., 80., 97.), FVector::ForwardVector, 1. / Hz, FVector(18., 0., 4.), FVector(34., 0., 9.)); };
 			for (int32 I = 0; I < 3. * Hz; ++I)
 			{
-				Hair.Update(FVector(60., 80., 119.), FVector(60., 80., 97.), FVector::ForwardVector, 1. / Hz, FVector(18., 0., 4.), FVector(34., 0., 9.));
+				BendOver();
 				Ahead = FMath::Max(Ahead, Hair.Tip.X);
 			}
 			TestTrue(TEXT("It falls onto the back of someone bending over"), Hair.Tip.X > 6. && Ahead < 8.01 && Hair.Tip.Size() < 8.5);
 			const FVector Serving = Hair.Tip;
 			Hair.Reset();
-			Hair.Update(FVector(60., 80., 119.), FVector(60., 80., 97.), FVector::ForwardVector, 1. / Hz, FVector(18., 0., 4.), FVector(34., 0., 9.));
+			BendOver();
 			TestTrue(TEXT("A cut to a held serve keeps the same silhouette"), Hair.Tip.Equals(Serving, .01));
 			Hair.Update(FVector(500., 0., 119.), FVector(500., 0., 97.), FVector::ForwardVector, 1. / Hz);
 			TestTrue(TEXT("A cut is not a movement"), Hair.Tip.IsNearlyZero());
@@ -383,9 +362,7 @@ namespace Rally::Tests
 		return true;
 	}
 
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClothEdgeTest, "Rally.Body.ClothEdges",
-		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClothEdgeTest, "Rally.Body.ClothEdges", TestFlags)
 	bool FClothEdgeTest::RunTest(const FString&)
 	{
 		double Widest[3] = {}; int32 Case = 0;
