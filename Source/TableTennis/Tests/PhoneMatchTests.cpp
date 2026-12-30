@@ -18,14 +18,19 @@ namespace Rally::Replay
 			FPlayerInput Input;
 		};
 
-		TArray<FPaddleMotionEvent> Send(const TArray<FPaddleSample>& Samples, double Lag, double Jitter)
+		/** Seconds a packet takes, and by how much that varies. The slower the picture, the worse the Wi-Fi: 2, 4 or 8 ticks a frame. */
+		double Lag(int32 Ticks) { return Ticks == 2 ? .008 : Ticks == 4 ? .020 : .045; }
+		double Jitter(int32 Ticks) { return Ticks == 2 ? 0. : Ticks == 4 ? .007 : .014; }
+
+		TArray<FPaddleMotionEvent> Send(const TArray<FPaddleSample>& Samples, int32 Ticks)
 		{
+			const double Delay = Lag(Ticks), Spread = Jitter(Ticks);
 			FRandomStream Random(3512);
 			TArray<FPaddleMotionEvent> Out;
 			for (const FPaddleSample& Sample : Samples)
 			{
-				const double Arrival = Sample.Time + Lag + Jitter * Random.FRand();
-				if (!Out.IsEmpty() && (Arrival < Out.Last().ArrivalTime || (Jitter > 0. && Random.FRand() < 0.025))) continue;
+				const double Arrival = Sample.Time + Delay + Spread * Random.FRand();
+				if (!Out.IsEmpty() && (Arrival < Out.Last().ArrivalTime || (Spread > 0. && Random.FRand() < 0.025))) continue;
 				FPaddleMotionEvent& Event = Out.AddDefaulted_GetRef();
 				Event.Session = 1;
 				Event.ArrivalTime = Arrival;
@@ -52,12 +57,12 @@ namespace Rally::Replay
 			}
 		}
 
-		TArray<FDelivery> Transport(const TArray<FPaddleSample>& Samples, double Lag, double Jitter)
+		TArray<FDelivery> Transport(const TArray<FPaddleSample>& Samples, int32 Ticks)
 		{
 			FPhoneInput Phone;
 			Phone.Attach(1);
 			TArray<FDelivery> Out;
-			for (const FPaddleMotionEvent& Event : Send(Samples, Lag, Jitter))
+			for (const FPaddleMotionEvent& Event : Send(Samples, Ticks))
 			{
 				Receive(Phone, Event, false);
 				if (!Phone.IsReady()) continue;
@@ -240,8 +245,8 @@ namespace Rally::Replay
 		// the match enables a tangential service action instead of a drive.
 		for (int32 Ticks : {2, 4, 8})
 		{
-			const double Delay = Ticks == 2 ? .008 : Ticks == 4 ? .020 : .045;
-			const auto Packets = Send(Samples, Delay, Ticks == 2 ? 0. : Ticks == 4 ? .007 : .014);
+			const double Delay = Lag(Ticks);
+			const auto Packets = Send(Samples, Ticks);
 			FPhoneInput Phone;
 			Phone.Attach(1);
 			int32 Read = 0;
@@ -299,11 +304,9 @@ namespace Rally::Replay
 	{
 		TArray<FPaddleSample> Samples;
 		if (!Load(*this, Samples, false)) return true;
-		for (int32 Case = 0; Case < 3; ++Case)
+		for (int32 Ticks : { 2, 4, 8 })
 		{
-			const int32 Ticks = 2 << Case;
-			const double Delay = Case == 0 ? 0.008 : Case == 1 ? 0.020 : 0.045;
-			const auto Timeline = Transport(Samples, Delay, 0.007 * Case);
+			const auto Timeline = Transport(Samples, Ticks);
 			if (Timeline.IsEmpty()) return false;
 			FReturnStats Stats;
 			int32 I = 0;
@@ -319,7 +322,7 @@ namespace Rally::Replay
 				}
 			}
 			AddInfo(FString::Printf(TEXT("Phone at %d fps, %d ms base delay: %d/%d strikes, %d intended swings, %d correct wings, %d landed, latest error %.0f ms, worst gap %.3f mm"),
-				240 / Ticks, FMath::RoundToInt32(1000. * Delay), Stats.Hits, Stats.Attempts, Stats.Correct, Stats.Forms, Stats.KeptIn, Stats.LargestError * 1000., Stats.WorstGap * 1000.));
+				240 / Ticks, FMath::RoundToInt32(1000. * Lag(Ticks)), Stats.Hits, Stats.Attempts, Stats.Correct, Stats.Forms, Stats.KeptIn, Stats.LargestError * 1000., Stats.WorstGap * 1000.));
 			if (!Stats.Mismatches.IsEmpty()) AddInfo(Stats.Mismatches);
 			if (!Stats.Outcomes.IsEmpty()) AddInfo(TEXT("Misses ") + Stats.Outcomes);
 			for (int32 G = 0; G < 6; ++G) Stats.Placement[G] /= FMath::Max(1, Stats.Landed[G]);
@@ -352,7 +355,7 @@ namespace Rally::Replay
 
 		for (int32 Ticks : {4, 8})
 		{
-			const auto Timeline = Transport(Samples, Ticks == 4 ? 0.02 : 0.045, Ticks == 4 ? 0.007 : 0.014);
+			const auto Timeline = Transport(Samples, Ticks);
 			if (Timeline.IsEmpty()) return false;
 			// Known weakness, measured here and not judged. Before a push, flick or chop this player
 			// moves the racket forward at 1 to 2 m/s, and a ball that is already there is played by that.

@@ -17,6 +17,14 @@ namespace
 		return S;
 	}
 
+	/** Holds the phone still for half a second and centres it. Returns the time after that. */
+	double Ready(FSwingReader& Reader, double Time = 1.)
+	{
+		for (int32 I = 0; I < 50; ++I) Reader.Add(Upright(Time += .01));
+		Reader.Recentre();
+		return Time;
+	}
+
 	double Percentile(TArray<double>& Values, double Share)
 	{
 		if (Values.IsEmpty()) return 0.;
@@ -29,9 +37,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallySwingAxesTest, "Rally.Swing.Axes", TestFl
 bool FRallySwingAxesTest::RunTest(const FString&)
 {
 	FSwingReader Reader;
-	double Time = 1.;
-	for (int32 I = 0; I < 50; ++I) Reader.Add(Upright(Time += 0.01));
-	Reader.Recentre();
+	double Time = Ready(Reader);
 	const FPaddlePose Rest = Reader.Pose(0.);
 	TestTrue(TEXT("Top edge points up"), Rest.Along.Equals(FVector::UpVector, 0.01));
 	TestTrue(TEXT("Screen faces the player"), Rest.Face.Equals(-FVector::ForwardVector, 0.01));
@@ -48,8 +54,7 @@ bool FRallySwingAxesTest::RunTest(const FString&)
 	TestFalse(TEXT("The back of the phone is the backhand"), Reader.Swing().bForehand);
 
 	FSwingReader Sideways;
-	for (int32 I = 0; I < 50; ++I) Sideways.Add(Upright(Time += 0.01));
-	Sideways.Recentre();
+	Time = Ready(Sideways, Time);
 	for (int32 I = 0; I < 15; ++I)
 	{
 		FPaddleSample S = Upright(Time += 0.01);
@@ -68,9 +73,7 @@ bool FRallyLineTest::RunTest(const FString&)
 	for (double Side : { 1., -1. })
 	{
 		FSwingReader Reader;
-		double Time = 1.;
-		for (int32 I = 0; I < 50; ++I) Reader.Add(Upright(Time += .01));
-		Reader.Recentre();
+		double Time = Ready(Reader);
 		// The hand speeds up all the way while its direction turns from straight ahead to well across the body.
 		FVector Last = FVector::ZeroVector;
 		for (int32 I = 1; I <= 16; ++I)
@@ -103,9 +106,7 @@ bool FRallySlowPushTest::RunTest(const FString&)
 	for (double Seconds : { .3, .45, .6 })
 	{
 		FSwingReader Reader;
-		double Time = 1.;
-		for (int32 I = 0; I < 50; ++I) Reader.Add(Upright(Time += .01));
-		Reader.Recentre();
+		double Time = Ready(Reader);
 		const int32 Samples = FMath::RoundToInt(Seconds / .01);
 		for (int32 I = 1; I <= Samples; ++I)
 		{
@@ -475,9 +476,7 @@ bool FRallyLongSwingTest::RunTest(const FString&)
 	for (const double Seconds : { .10, .24, .40, .60 })
 	{
 		FSwingReader Reader;
-		double Time = 1.;
-		for (int32 I = 0; I < 50; ++I) Reader.Add(Upright(Time += .01));
-		Reader.Recentre();
+		double Time = Ready(Reader);
 		// Speed that rises from rest and falls back to it, as an arm does.
 		const auto Move = [&](double Speed)
 		{

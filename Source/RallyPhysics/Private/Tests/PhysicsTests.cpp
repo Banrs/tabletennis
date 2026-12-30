@@ -318,11 +318,16 @@ bool FRallyTypicalTest::RunTest(const FString&)
 	FRandomStream Random(1712);
 	int32 In = 0, Raw = 0, Net = 0, Long = 0, Wide = 0;
 	constexpr int32 Count = 400;
-	const double Start = FPlatformTime::Seconds();
-	for (int32 I = 0; I < Count; ++I)
+	const auto Careless = [&Random]
 	{
 		FBallState Ball = Drive(Random.FRandRange(4., 12.), Random.FRandRange(-8., 32.), Random.FRandRange(-120., 260.), Random.FRandRange(-28., 28.));
 		Ball.Position = FVector(Random.FRandRange(-2.4, -1.4), Random.FRandRange(-0.7, 0.7), Random.FRandRange(0.05, 0.45));
+		return Ball;
+	};
+	const double Start = FPlatformTime::Seconds();
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const FBallState Ball = Careless();
 		Raw += LandsIn(Ball);
 		const FBallState Helped = AssistShot(Ball, 1.);
 		const FShotProbe P = ProbeShot(Helped, 1.);
@@ -361,8 +366,7 @@ bool FRallyTypicalTest::RunTest(const FString&)
 	Random.Initialize(1712);
 	for (int32 I = 0; I < Count; ++I)
 	{
-		FBallState Ball = Drive(Random.FRandRange(4., 12.), Random.FRandRange(-8., 32.), Random.FRandRange(-120., 260.), Random.FRandRange(-28., 28.));
-		Ball.Position = FVector(Random.FRandRange(-2.4, -1.4), Random.FRandRange(-0.7, 0.7), Random.FRandRange(0.05, 0.45));
+		const FBallState Ball = Careless();
 		const FBallState Helped = AssistShot(Ball, 1., Full);
 		const FShotProbe P = ProbeShot(Helped, 1.);
 		if (LandsIn(Helped)) { ++Solved; continue; }
