@@ -7,11 +7,38 @@ namespace Rally
 {
 	namespace
 	{
+		/** The middle of the blade from the grip, in centimetres. */
+		const FVector Tip(0., 0., 100. * Court::GripToBlade);
+
 		struct FCandidate
 		{
 			FReach Reach;
 			double Cost;
 		};
+
+		/** The elbow is free on a circle around the line from shoulder to wrist: how far along that line, and its radius. */
+		struct FElbowCircle
+		{
+			double Along, Radius;
+		};
+
+		FElbowCircle ElbowCircle(const FArm& Arm, double Span)
+		{
+			const double Along = (Span * Span + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * Span);
+			return { Along, FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Along * Along)) };
+		}
+
+		/** From the shoulder to the elbow. Line goes on to the wrist. */
+		FVector ElbowFrom(const FArm& Arm, const FVector& Line, const FVector& Pole)
+		{
+			const double D = FMath::Max(1., Line.Size());
+			const auto [Along, Radius] = ElbowCircle(Arm, D);
+			return Line * (Along / D) + Pole * Radius;
+		}
+
+		/** Shoulder to wrist with the elbow folded and opened as far as it goes. */
+		double ShortestSpan(const FArm& Arm) { return FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MaxFlex); }
+		double LongestSpan(const FArm& Arm) { return FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MinFlex); }
 
 		// Closest pole on the elbow circle satisfying dot(pole, direction) >= bound.
 		// This bounds the turn of the arm and the bend of the wrist without
@@ -69,11 +96,9 @@ namespace Rally
 	{
 		const FVector Offset = Goal.GetLocation() - Arm.Shoulder;
 		const FVector Axis = Offset.GetSafeNormal(1.e-6, FVector::DownVector);
-		const double D = FMath::Clamp(Offset.Size(), FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MaxFlex),
-			FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MinFlex));
+		const double D = FMath::Clamp(Offset.Size(), ShortestSpan(Arm), LongestSpan(Arm));
 		Goal.SetLocation(Arm.Shoulder + Axis * D);
-		const double Along = (D * D + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * D);
-		const double Height = FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Along * Along));
+		const auto [Along, Height] = ElbowCircle(Arm, D);
 		const FVector Bend = FVector::VectorPlaneProject(Pole, Axis).GetSafeNormal();
 		const FVector Forearm = (Axis * (D - Along) - Bend * Height).GetSafeNormal();
 		const FVector Neutral = Goal.TransformVectorNoScale(Arm.ForearmInHand);
@@ -93,8 +118,7 @@ namespace Rally
 		const FVector Shaft = Grip.GetUnitAxis(EAxis::Z);
 		const FVector OldShaft = FVector::VectorPlaneProject(Arm.LastShaft, Normal).GetSafeNormal();
 		const FVector Centre = Grip.GetLocation() + Shaft * (100. * Court::GripToBlade);
-		const double Near = FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MaxFlex);
-		const double Far = FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MinFlex);
+		const double Near = ShortestSpan(Arm), Far = LongestSpan(Arm);
 		// Keep the upper arm on the outside of the rib cage. Across the body
 		// the elbow comes forward instead, as it does on a backhand.
 		const double Cross = FMath::SmoothStep(-.2, .95, -((Hand.GetLocation() - Arm.Shoulder) | Arm.Out) / Arm.Upper);
@@ -147,8 +171,7 @@ namespace Rally
 			const double Length = Offset.Size();
 			const FVector Axis = Offset.GetSafeNormal(1.e-6, FVector::YAxisVector);
 			const double D = FMath::Clamp(Length, Near, Far);
-			const double Along = (D * D + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * D);
-			const double Height = FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Along * Along));
+			const auto [Along, Height] = ElbowCircle(Arm, D);
 			const FVector Neutral = Goal.TransformVectorNoScale(Arm.ForearmInHand);
 			const FVector Preferred = FVector::VectorPlaneProject(Arm.ElbowPole, Axis).GetSafeNormal();
 			// The elbow lies on a circle. The closest wrist alignment is opposite the
@@ -337,8 +360,7 @@ namespace Rally
 		const double Limit = FMath::DegreesToRadians(FArmLimits::MaxWrist - 1.);
 		const FVector Hand = Reach.Hand.GetLocation() - Arm.Shoulder;
 		const double D = Hand.Size();
-		const double SpanNeeded = FMath::Clamp(D, FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MaxFlex),
-			FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MinFlex));
+		const double SpanNeeded = FMath::Clamp(D, ShortestSpan(Arm), LongestSpan(Arm));
 		// The collar lifts for an overhead reach as well as for a
 		// reach over the net. Keep the same span and wrist limits.
 		const double High = FMath::SmoothStep(.36, 1.12, Hand.Z / Arm.Upper) * Arm.ContactWeight;
@@ -351,8 +373,7 @@ namespace Rally
 		// A hand at full extension can run out of wrist angle before
 		// running out of arm. Solve the two constraints together, starting
 		// with the elbow on the nearest usable bend circle.
-		const double Along = (SpanNeeded * SpanNeeded + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * SpanNeeded);
-		const double Height = FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Along * Along));
+		const auto [Along, Height] = ElbowCircle(Arm, SpanNeeded);
 		const FVector Forearm = (Direction * (SpanNeeded - Along) - Reach.ElbowPole * Height).GetSafeNormal();
 		const FVector Neutral = Reach.Hand.TransformVectorNoScale(Arm.ForearmInHand);
 		const FQuat Align = FQuat::FindBetweenNormals(Forearm, Neutral);
@@ -377,8 +398,7 @@ namespace Rally
 		const double Span = (Hand - Shift).Size();
 		if (Span > 1.e-5)
 		{
-			const double Centre = (Span * Span + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * Span);
-			const double Radius = FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Centre * Centre));
+			const auto [Centre, Radius] = ElbowCircle(Arm, Span);
 			Reach.ElbowPole = LimitElevation(Arm, Axis, Reach.ElbowPole, Centre, Radius);
 		}
 		return Shift;
@@ -389,7 +409,7 @@ namespace Rally
 		// Clamping the elbow and wrist can move the rubber even if
 		// the hand reaches its mark. Resolve that residual at the
 		// racket, keeping the arm lengths and wrist cone fixed.
-		const FVector Offset = GripInHand.TransformPositionNoScale(FVector(0., 0., 100. * Court::GripToBlade));
+		const FVector Offset = GripInHand.TransformPositionNoScale(Tip);
 		const FVector Face = GripInHand.GetUnitAxis(EAxis::X);
 		const FQuat Original = Reach.Hand.GetRotation();
 		const FVector Centre = Reach.Hand.TransformPositionNoScale(Offset);
@@ -445,17 +465,12 @@ namespace Rally
 		const double Turn = Previous.AngularDistance(Proposed);
 		const auto ElbowChange = [&](const FReach& Pose, const FVector& Glide)
 		{
-			const FVector Line = Pose.Hand.GetLocation() - Arm.Shoulder - Glide;
-			const double D = FMath::Max(1., Line.Size());
-			const double Along = (D * D + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * D);
-			const double Radius = FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Along * Along));
-			const FVector Upper = (Line * (Along / D) + Radius * Pose.ElbowPole) / Arm.Upper;
+			const FVector Upper = ElbowFrom(Arm, Pose.Hand.GetLocation() - Arm.Shoulder - Glide, Pose.ElbowPole) / Arm.Upper;
 			return FMath::Max(0., 1. - (Upper | Arm.LastUpper) - Arm.FreeTurn);
 		};
 		const double InitialLift = ElbowChange(Reach, Best);
 		if (Turn <= Arc && InitialLift < .052) return Best;
 
-		const FVector Tip(0., 0., 100. * Court::GripToBlade);
 		const FVector Centre = Grip.TransformPositionNoScale(Tip);
 		const FVector Lever = GripInHand.TransformPositionNoScale(Tip);
 		const auto Cost = [&](const FReach& Pose, const FVector& Glide)
@@ -529,7 +544,6 @@ namespace Rally
 
 	void FArmEase::Settle(const FArm& Arm, const FTransform& Asked, const FTransform& GripInHand, FReach& Reach, FVector& Slide, double Delta)
 	{
-		const FVector Tip(0., 0., 100. * Court::GripToBlade);
 		const FTransform Want = GripInHand * Asked, Got = GripInHand * Reach.Hand;
 		const FVector Centre = Want.TransformPositionNoScale(Tip);
 
@@ -572,9 +586,7 @@ namespace Rally
 		// Remember the fit itself for the next frame.
 		{
 			const FVector Line = Reach.Hand.GetLocation() - Arm.Shoulder - Slide;
-			const double D = FMath::Max(1., Line.Size());
-			const double Along = (D * D + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * D);
-			const FVector Elbow = Line * (Along / D) + Reach.ElbowPole * FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Along * Along));
+			const FVector Elbow = ElbowFrom(Arm, Line, Reach.ElbowPole);
 			FitUpper = Elbow.GetSafeNormal();
 			FitWrist = Reach.Hand.InverseTransformVectorNoScale((Line - Elbow).GetSafeNormal());
 			FitGrip = Got.GetRotation();
@@ -608,10 +620,9 @@ namespace Rally
 
 		// The joints keep their limits. A phone can point where no wrist bends. In free play the hand gives way, since
 		// swinging the elbow around to follow it is what people notice. At the ball the elbow gives way and the racket stays.
-		const double D = FMath::Clamp(Offset.Size(), FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MaxFlex),
-			FArmLimits::Span(Arm.Upper, Arm.Lower, FArmLimits::MinFlex));
-		const double Along = (D * D + Arm.Upper * Arm.Upper - Arm.Lower * Arm.Lower) / (2. * D);
-		const double Height = FMath::Max(1.e-3, FMath::Sqrt(FMath::Max(0., Arm.Upper * Arm.Upper - Along * Along)));
+		const double D = FMath::Clamp(Offset.Size(), ShortestSpan(Arm), LongestSpan(Arm));
+		const auto [Along, Radius] = ElbowCircle(Arm, D);
+		const double Height = FMath::Max(1.e-3, Radius);
 		const FVector Neutral = Reach.Hand.TransformVectorNoScale(Arm.ForearmInHand);
 		const double Bound = (Arm.Lower * FMath::Cos(FMath::DegreesToRadians(FArmLimits::MaxWrist)) - (D - Along) * (Axis | Neutral)) / Height;
 		const FVector Bent = ConstrainPole(Axis, Pole, -Neutral, Bound);
