@@ -106,30 +106,43 @@ A phone swing is weaker than the same intention with a racket. The phone is held
 
 Two ends hold that curve. Amateurs looping fed balls were measured at [9.8 m/s with 60 rev/s](https://www.sru.edu/news/043019a). Good players swing at about [13 to 15](https://pmc.ncbi.nlm.nih.gov/articles/PMC5950751/) and [20 m/s](https://pmc.ncbi.nlm.nih.gov/articles/PMC7039029/) in a topspin forehand, and the hardest recorded phone smash read 12 m/s. The line between them is a choice. No study was found that compares a phone swing with a racket swing. The papers were read only as search extracts.
 
-Before is the build before the review, between is the section above. "Win" is the share of 400 points taken by a generated player.
+Before is the build before the review, between is the section above.
 
 | Check | Before | Between | Now |
 | --- | ---: | ---: | ---: |
 | Racket speed for a 4.5 m/s hand | 4.6 m/s | 4.6 m/s | 6.0 m/s |
 | Loop with a 4.5 m/s hand | 8.8 m/s, 45 rev/s | 8.7 m/s, 45 rev/s | 9.8 m/s, 58 rev/s |
 | Drive with a 4.5 m/s hand | 11.4 m/s, 23 rev/s | 11.4 m/s, 23 rev/s | 12.9 m/s, 35 rev/s |
-| Beginner wins v Casual, Club, Expert | 62, 48, 36% | 58, 40, 23% | 68, 56, 38% |
-| Regular wins v Casual, Club, Expert | 80, 74, 54% | 78, 64, 50% | 88, 80, 64% |
-| Random swings that land | 99.9% | 97.4% | 98.6% |
-| The same above 7 m/s | 99.8% | 95.4% | 97.8% |
-| Random swings given more than 10 rev/s by the help | 17.6% | 10.0% | 10.9% |
+| Random swings that land | 99.9% | 97.4% | 98.3% |
+| The same above 7 m/s | 99.8% | 95.4% | 97.3% |
+| Random swings given more than 10 rev/s by the help | 17.6% | 10.0% | 10.8% |
 | Cuts leaving as topspin against 400 to 550 rad/s | 68% | 29% | 14% |
 | Most speed lost by swinging harder | 16% | 12% | 10% |
 | Slow pushes without a backswing, share of speed read | | 87% | 91% |
 | Largest serve step for 0.1 m/s of hand, met at 26 cm | | 1.4 m/s | 0.4 m/s |
 | The same, met at 17 cm | | 2.8 m/s | 2.8 m/s |
 
-- How often a beginner should win has no source and is a choice, like every win rate in these notes. They are results of the simulation. None was ever set as a goal by the game's owner. The checks in `Rally.Match.Rival` now ask for at least 60% of points against Casual, more than half against Club and 30% against Expert.
-- The CPU is easier because it makes more mistakes and swings 15% softer through the stronger curve. The player gets nothing hidden. On Casual the extra mistakes go long or into the net and not wide, so they don't make a beginner run.
-- The price is that a good player beats Expert more often: the most skilled generated player takes 92% of points, from 81%.
 - Slowing a ball costs less of the help, so that a shot which had to be slowed still lands. Topspin above 150 rev/s no longer counts as useful. The [best players reach about 180](https://www.sru.edu/news/043019a), but on a ball below the tape it leaves less room at every speed, and a harder swing came out slower.
 - A driven serve carries 15 to 25 rev/s of topspin instead of 5 to 12. Good players average [39 to 46 rev/s](https://www.researchgate.net/publication/261878178) on a serve. That closes the gap between soft and driven serves when the ball is met about 26 cm up. The median serve in simulated games is met at 17 cm, where the jump remains. See [Serves](#serves).
 - At its fastest a hand neither speeds up nor slows down, and the swing reader took that for rest and started to forget it. It now stays alert for 0.15 s after the last hard push. A 0.90 s stroke at 5 m/s still reads wrong, but takes over 2 m of hand travel. At 1.5 m/s it reads 76% without a backswing.
+
+### How often people win
+
+The game's owner asked for the win rates from before the review, about 65, 50 and 35% for a beginner against Casual, Club and Expert, and for a skill gap that is no wider. The first boosted build missed that: it made every level easier, and Expert easiest of all for strong players.
+
+"Win" is the share of points taken by a generated player: 1800 points a cell before, 800 after. 800 points can stray about 3.5 percentage points.
+
+| Player | Before the review | First boosted build | Now |
+| --- | ---: | ---: | ---: |
+| Beginner v Casual, Club, Expert | 66, 51, 35% | 71, 59, 36% | 64, 52, 36% |
+| Regular v Casual, Club, Expert | 82, 73, 56% | 87, 79, 65% | 87, 74, 55% |
+| Very skilled v Casual, Club, Expert | 94, 91, 80% | 98, 95, 90% | 98, 95, 84% |
+| Swings as hard as possible v Club | 55% | 73% | 66% |
+
+- Beginners and regular players are back where they were, except that a regular player takes about 5 points more from Casual. The very skilled still take about 4 more at every level. Their lead over a beginner is 42 percentage points on average, from 38.
+- Only a faster CPU closed that last gap, and the pace of the old game was right. A person typically has 0.65, 0.60 and 0.57 s to play a ball from Casual, Club and Expert, where it was 0.67, 0.60 and 0.58 s.
+- The CPU no longer misses more as a rally goes on. Long rallies are mostly the better player's, so that gave them the most points. It makes more mistakes from the first ball instead. Fast balls hurry an Expert less.
+- The help had become so willing to slow a wild shot down that hitting everything as hard as possible won as often as playing well. `SpeedLimit` is 1.1, from 1.3 in the first boosted build and 0.9 before.
 
 ## What changed in the recordings
 

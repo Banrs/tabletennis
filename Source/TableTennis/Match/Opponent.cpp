@@ -162,10 +162,12 @@ namespace Rally
 		const double Range = RunRange(Seconds);
 		const double Stretching = FMath::SmoothStep(.42, 1.06, Run / (Range + Stretch));
 		const double Hurry = 1. - FMath::SmoothStep(.10, .34, Seconds);
-		const double Fast = FMath::SmoothStep(4.4, 10.2, Ball.Velocity.Size());
+		const double Fast = bExpert ? FMath::SmoothStep(5.75, 13.5, Ball.Velocity.Size()) :
+			FMath::SmoothStep(4.4, 10.2, Ball.Velocity.Size());
 		// A flat put-away can lose half its speed before reaching the
 		// receiver. The first part of the flight still costs preparation.
-		const double Attack = FMath::SmoothStep(10.5, 20., LaunchSpeed);
+		// Fast balls hurry an Expert less. Otherwise only the strongest players would gain from the lively phone swing.
+		const double Attack = bExpert ? FMath::SmoothStep(17., 29., LaunchSpeed) : FMath::SmoothStep(10.5, 20., LaunchSpeed);
 		const double Pressure = 1. - (1. - .88 * Stretching) * (1. - .78 * Hurry) *
 			(1. - .60 * Fast) * (1. - .62 * Attack);
 		const double Top = TopSpin(Ball.Velocity, Ball.Spin);
@@ -189,18 +191,17 @@ namespace Rally
 		// The hand plays the same stroke a person would, through the same rubber and the same help.
 		// What makes a level is how close it comes: the line, the face, the pace and the moment.
 		const auto Bell = [&Random]() { return 2. * (Random.FRand() + Random.FRand() + Random.FRand() - 1.5); };
-		// Nobody pushes the ball back for ever. As a rally goes on it swings harder, aims closer to the lines and
-		// misses more, so somebody wins the point.
+		// Nobody pushes the ball back for ever. As a rally goes on it swings harder, so somebody wins the point.
+		// It does not also miss more: long rallies are mostly the better player's, so that widened the gap in skill.
 		const double Eager = FMath::SmoothStep(5., 18., double(Shots));
-		// These set how often people win, and they are a choice. A beginner should take most points from Casual and
-		// more than half from Club. The computer is made easier by its own mistakes, never by secret help for the player.
-		const double Hands = (bCasual ? 2.1 : bExpert ? .72 : 1.3) * (1. + 1.1 * Eager);
-		// The extra mistakes go long or into the net. Sent wide instead, they would make a beginner run for them.
-		const double Aim = (bCasual ? 1.1 : bExpert ? .62 : 1.) * (1. + 1.1 * Eager);
+		// Set so that people of every skill win about as often as they did before phone swings were boosted. More
+		// mistakes and more pace together keep points short, which holds weaker and stronger players closer together.
+		const double Hands = bCasual ? 1.95 : bExpert ? 1.9 : 1.45;
+		// Sideways error has its own size, because a ball sent wide by mistake is hard work for a beginner.
+		const double Aim = bCasual ? 1.5 : bExpert ? .55 : 1.;
 		const double Yaw = Phone::YawFor(-Lane, -At.Y) + Bell() * Aim * (.045 + .10 * Pressure);
-		// The computer swings through the same curve as a phone. It holds back a little, so that the curve's
-		// help for an ordinary swing goes to the player.
-		const double Strength = bCasual ? .71 : bExpert ? .97 : .85;
+		// The computer swings through the same curve as a phone, so it holds back a little.
+		const double Strength = bCasual ? .76 : bExpert ? 1.08 : .92;
 		const double Intent = Style == ERivalStyle::Attacker ? 1.085 : Style == ERivalStyle::Defender ? .90 : 1.;
 		const double Effort = Strength * Intent * Random.FRandRange(.90, 1.09) * (1. - .22 * Pressure) * (1. + .2 * Eager);
 		FSwing& Swing = Result.Swing;

@@ -199,13 +199,39 @@ bool FRallyRivalTest::RunTest(const FString&)
 		TestTrue(TEXT("The better opponent uses more of the table"), Series[2].Wide * Series[0].Feeds > 2 * Series[0].Wide * Series[2].Feeds);
 		if (!Skill)
 		{
-			// A choice, not a measurement: beginners should win much more than they lose on Casual, and most points on Club.
-			TestTrue(TEXT("A novice wins clearly on Casual"), Series[0].Won * 5 >= Points * 3);
-			TestTrue(TEXT("A novice wins more than half on Club"), Series[1].Won * 2 > Points);
-			TestTrue(TEXT("A novice still gets points from Expert"), Series[2].Won * 10 >= Points * 3);
+			// The agreed shares of points for a beginner. 150 points can stray about 10 percentage points by luck.
+			constexpr double Share[] = { .65, .50, .35 };
+			for (int32 I = 0; I < 3; ++I)
+			{
+				TestTrue(FString::Printf(TEXT("A novice wins about %.0f%% against %s"), 100. * Share[I], Names[I]),
+					FMath::Abs(Series[I].Won / double(Points) - Share[I]) < .11);
+			}
 		}
 		else TestTrue(TEXT("An experienced player can compete on Expert"), Series[2].Won * 4 >= Points);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRallySkillGapTest, "Rally.Match.SkillGap", TestFlags)
+bool FRallySkillGapTest::RunTest(const FString&)
+{
+	// The game should keep players of different skill close together. Before phone swings were boosted, a very
+	// skilled player won about 38 percentage points more than a beginner, averaged over the three levels.
+	// 800 points a level now give about 42. These 200 a level can stray about 4 by luck.
+	constexpr int32 Points = 200;
+	int32 Won[2] = {};
+	for (int32 I = 0; I < 3; ++I)
+	{
+		const FSeries Novice = Play(FSimulatedPerson(203, .16, 4., 1.4), Points, 85, ERivalLevel(I));
+		const FSeries Skilled = Play(FSimulatedPerson(304, .03, 5.6, .5), Points, 87, ERivalLevel(I));
+		TestFalse(TEXT("Matches flow"), Novice.bStuck || Skilled.bStuck);
+		Won[0] += Novice.Won;
+		Won[1] += Skilled.Won;
+	}
+	const double Gap = 100. * (Won[1] - Won[0]) / (3. * Points);
+	AddInfo(FString::Printf(TEXT("A skilled player wins %.1f percentage points more than a novice"), Gap));
+	TestTrue(TEXT("Skill still counts"), Gap > 25.);
+	TestTrue(TEXT("The skill gap stays close to what it was"), Gap < 47.);
 	return true;
 }
 
@@ -712,51 +738,56 @@ bool FRallyCameraTest::RunTest(const FString&)
 	struct FView { const TCHAR* Name; int32 Player; double Aspect, Zoom; };
 	for (const FView& Screen : { FView{ TEXT("whole screen"), 0, 16. / 10., 1. }, FView{ TEXT("left half"), 0, 8. / 10., FRallyCamera::HalfScreen }, FView{ TEXT("right half"), 1, 8. / 10., FRallyCamera::HalfScreen } })
 	{
-		FMatch Match(21, Screen.Zoom == 1.);
-		FSimulatedPerson People[2] = { { 8, 0.05, 5.6, 1.5 }, { 9, 0.05, 5.6, 1.5 } };
-		People[1].Me = 1;
-		FRallyCamera Camera;
-		Camera.Player = Screen.Player;
-		Camera.Zoom = Screen.Zoom;
-		Camera.Cut(Match);
 		const double Dir = FMatch::Direction(Screen.Player);
 		constexpr int32 Every = 4;
 		constexpr double Frame = Every * FMatch::TickSeconds;
 		int32 Frames = 0, BallLost = 0, OtherLost = 0, PaddleLost = 0;
-		double Left = 0., Right = 0., Fastest = 0., Turning = 0., Jolt = 0., LastRate = 0.;
-		FVector LastEye = Camera.Eye;
-		FRotator LastAim = (Camera.Look - Camera.Eye).Rotation();
-		for (int32 I = 0; I < 240 * 300; ++I)
+		double Left = 0., Right = 0., Fastest = 0., Turning = 0., Jolt = 0.;
+		// One match can hold a rare run of high lobs, so judge three together.
+		for (int32 Game = 0; Game < 3; ++Game)
 		{
-			const FPlayerInput First = People[0].Step(Match);
-			Match.Tick(First, People[1].Step(Match));
-			Match.TakeEvents();
-			if (I % Every) continue;
-			Camera.Update(Match, Frame);
-			const FRotator Aim = (Camera.Look - Camera.Eye).Rotation();
-			const double Rate = FMath::RadiansToDegrees(Aim.Quaternion().AngularDistance(LastAim.Quaternion())) / Frame;
-			const double Speed = FVector::Dist(Camera.Eye, LastEye) / Frame;
-			LastEye = Camera.Eye;
-			LastAim = Aim;
-			if (Camera.JustCut() || Match.Phase != EPhase::Rally || I < 240) { LastRate = Rate; continue; }
-			++Frames;
-			Fastest = FMath::Max(Fastest, Speed);
-			Turning = FMath::Max(Turning, Rate);
-			Jolt = FMath::Max(Jolt, FMath::Abs(Rate - LastRate));
-			LastRate = Rate;
-			Left = FMath::Min(Left, Camera.Eye.Y);
-			Right = FMath::Max(Right, Camera.Eye.Y);
-			const double Wide = FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView)), High = Wide / Screen.Aspect;
-			const auto Inside = [&](double X, double Y, double Z)
+			FMatch Match(21 + Game, Screen.Zoom == 1.);
+			FSimulatedPerson People[2] = { { 8 + Game, 0.05, 5.6, 1.5 }, { 9 + Game, 0.05, 5.6, 1.5 } };
+			People[1].Me = 1;
+			FRallyCamera Camera;
+			Camera.Player = Screen.Player;
+			Camera.Zoom = Screen.Zoom;
+			Camera.Cut(Match);
+			double LastRate = 0.;
+			FVector LastEye = Camera.Eye;
+			FRotator LastAim = (Camera.Look - Camera.Eye).Rotation();
+			for (int32 I = 0; I < 240 * 300; ++I)
 			{
-				const FVector V = Aim.UnrotateVector(FVector(X * Dir, Y * Dir, Z) - Camera.Eye);
-				return V.X > 0. && FMath::Abs(V.Y) < Wide * V.X && FMath::Abs(V.Z) < High * V.X;
-			};
-			const FVector& Ball = Match.Ball.Position;
-			BallLost += FMath::Abs(Ball.X) < 2.2 && FMath::Abs(Ball.Y) < 1.1 && !Inside(Ball.X, Ball.Y, Ball.Z);
-			const FVector2D Other = Match.Bodies[1 - Screen.Player].Position, Own = Match.Bodies[Screen.Player].Position;
-			OtherLost += FMath::Abs(Other.X) < 3. && !Inside(Other.X, Other.Y, 0.85);
-			PaddleLost += FMath::Abs(Own.X) < 2.6 && !Inside(Own.X + .35 * Dir, Own.Y, 0.05);
+				const FPlayerInput First = People[0].Step(Match);
+				Match.Tick(First, People[1].Step(Match));
+				Match.TakeEvents();
+				if (I % Every) continue;
+				Camera.Update(Match, Frame);
+				const FRotator Aim = (Camera.Look - Camera.Eye).Rotation();
+				const double Rate = FMath::RadiansToDegrees(Aim.Quaternion().AngularDistance(LastAim.Quaternion())) / Frame;
+				const double Speed = FVector::Dist(Camera.Eye, LastEye) / Frame;
+				LastEye = Camera.Eye;
+				LastAim = Aim;
+				if (Camera.JustCut() || Match.Phase != EPhase::Rally || I < 240) { LastRate = Rate; continue; }
+				++Frames;
+				Fastest = FMath::Max(Fastest, Speed);
+				Turning = FMath::Max(Turning, Rate);
+				Jolt = FMath::Max(Jolt, FMath::Abs(Rate - LastRate));
+				LastRate = Rate;
+				Left = FMath::Min(Left, Camera.Eye.Y);
+				Right = FMath::Max(Right, Camera.Eye.Y);
+				const double Wide = FMath::Tan(FMath::DegreesToRadians(0.5 * Camera.FieldOfView)), High = Wide / Screen.Aspect;
+				const auto Inside = [&](double X, double Y, double Z)
+				{
+					const FVector V = Aim.UnrotateVector(FVector(X * Dir, Y * Dir, Z) - Camera.Eye);
+					return V.X > 0. && FMath::Abs(V.Y) < Wide * V.X && FMath::Abs(V.Z) < High * V.X;
+				};
+				const FVector& Ball = Match.Ball.Position;
+				BallLost += FMath::Abs(Ball.X) < 2.2 && FMath::Abs(Ball.Y) < 1.1 && !Inside(Ball.X, Ball.Y, Ball.Z);
+				const FVector2D Other = Match.Bodies[1 - Screen.Player].Position, Own = Match.Bodies[Screen.Player].Position;
+				OtherLost += FMath::Abs(Other.X) < 3. && !Inside(Other.X, Other.Y, 0.85);
+				PaddleLost += FMath::Abs(Own.X) < 2.6 && !Inside(Own.X + .35 * Dir, Own.Y, 0.05);
+			}
 		}
 		AddInfo(FString::Printf(TEXT("%s: drifts from %.2f to %.2f m, at most %.2f m/s and %.0f degrees a second, changing by %.1f a frame. Out of the picture: ball %.1f%%, opponent %.1f%%, paddle %.1f%%"),
 			Screen.Name, Left, Right, Fastest, Turning, Jolt, 100. * BallLost / Frames, 100. * OtherLost / Frames, 100. * PaddleLost / Frames));
