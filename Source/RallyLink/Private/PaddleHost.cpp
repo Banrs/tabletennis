@@ -122,6 +122,8 @@ namespace Rally
 			return A.Port == B.Port && SameAddress(A.Address, B.Address);
 		}
 
+		bool IsSlot(int32 Slot) { return Slot == 0 || Slot == 1; }
+
 		uint16 PeekU16(const uint8* P)
 		{
 			return static_cast<uint16>(P[0]) | (static_cast<uint16>(P[1]) << 8);
@@ -227,55 +229,38 @@ namespace Rally
 			}
 		}
 
+		/** Binds to a free port. Closes the socket and returns -1 if that fails. */
+		int BindFreePort(int Fd, const sockaddr* Addr, socklen_t AddrLen, int32& OutPort)
+		{
+			if (Fd < 0) return -1;
+			sockaddr_storage Bound = {};
+			socklen_t BoundLen = sizeof(Bound);
+			if (bind(Fd, Addr, AddrLen) != 0 || getsockname(Fd, reinterpret_cast<sockaddr*>(&Bound), &BoundLen) != 0)
+			{
+				close(Fd);
+				return -1;
+			}
+			OutPort = MakeEndpoint(Bound).Port;
+			SetNonBlocking(Fd);
+			return Fd;
+		}
+
+		/** IPv6 that also takes IPv4, or plain IPv4 when there is no IPv6. */
 		int OpenUdpSocket(int32& OutPort, bool bLocal)
 		{
 			int Fd = socket(AF_INET6, SOCK_DGRAM, 0);
-			if (Fd >= 0)
-			{
-				const int Off = 0;
-				setsockopt(Fd, IPPROTO_IPV6, IPV6_V6ONLY, &Off, sizeof(Off));
-				sockaddr_in6 Addr = {};
-				Addr.sin6_family = AF_INET6;
-				Addr.sin6_addr = bLocal ? in6addr_loopback : in6addr_any;
-				Addr.sin6_port = 0;
-				if (bind(Fd, reinterpret_cast<const sockaddr*>(&Addr), sizeof(Addr)) == 0)
-				{
-					sockaddr_in6 Bound = {};
-					socklen_t BoundLen = sizeof(Bound);
-					if (getsockname(Fd, reinterpret_cast<sockaddr*>(&Bound), &BoundLen) == 0)
-					{
-						OutPort = ntohs(Bound.sin6_port);
-						SetNonBlocking(Fd);
-						return Fd;
-					}
-				}
-				close(Fd);
-			}
+			const int Off = 0;
+			setsockopt(Fd, IPPROTO_IPV6, IPV6_V6ONLY, &Off, sizeof(Off));
+			sockaddr_in6 V6 = {};
+			V6.sin6_family = AF_INET6;
+			V6.sin6_addr = bLocal ? in6addr_loopback : in6addr_any;
+			Fd = BindFreePort(Fd, reinterpret_cast<const sockaddr*>(&V6), sizeof(V6), OutPort);
+			if (Fd >= 0) return Fd;
 
-			Fd = socket(AF_INET, SOCK_DGRAM, 0);
-			if (Fd < 0)
-			{
-				return -1;
-			}
-			sockaddr_in Addr = {};
-			Addr.sin_family = AF_INET;
-			Addr.sin_addr.s_addr = htonl(bLocal ? INADDR_LOOPBACK : INADDR_ANY);
-			Addr.sin_port = 0;
-			if (bind(Fd, reinterpret_cast<const sockaddr*>(&Addr), sizeof(Addr)) != 0)
-			{
-				close(Fd);
-				return -1;
-			}
-			sockaddr_in Bound = {};
-			socklen_t BoundLen = sizeof(Bound);
-			if (getsockname(Fd, reinterpret_cast<sockaddr*>(&Bound), &BoundLen) != 0)
-			{
-				close(Fd);
-				return -1;
-			}
-			OutPort = ntohs(Bound.sin_port);
-			SetNonBlocking(Fd);
-			return Fd;
+			sockaddr_in V4 = {};
+			V4.sin_family = AF_INET;
+			V4.sin_addr.s_addr = htonl(bLocal ? INADDR_LOOPBACK : INADDR_ANY);
+			return BindFreePort(socket(AF_INET, SOCK_DGRAM, 0), reinterpret_cast<const sockaddr*>(&V4), sizeof(V4), OutPort);
 		}
 	}
 
@@ -361,6 +346,18 @@ namespace Rally
 				Value = static_cast<uint16>((Value + 1) % 10000);
 			}
 			return Value;
+		}
+
+		/** Skips anything left in a queue by an earlier occupant of the slot. */
+		template <typename TQueue, typename TEvent>
+		bool PopCurrent(TQueue (&Queues)[2], int32 Slot, TEvent& Out)
+		{
+			if (!IsSlot(Slot)) return false;
+			while (Queues[Slot].Pop(Out))
+			{
+				if (Out.Session == SlotSession[Slot].load(std::memory_order_acquire)) return true;
+			}
+			return false;
 		}
 
 		uint32 MakeSession() const
@@ -573,6 +570,17 @@ namespace Rally
 			}
 		}
 
+		FPaddleLinkEvent MakeLinkEvent(EPaddleLinkEventType Type, int32 SlotIndex, double Now) const
+		{
+			FPaddleLinkEvent Event;
+			Event.Type = Type;
+			Event.Slot = SlotIndex;
+			Event.Session = Slots[SlotIndex].Session;
+			Event.Time = Now;
+			FMemory::Memcpy(Event.NameUtf8, Slots[SlotIndex].NameUtf8, sizeof(Event.NameUtf8));
+			return Event;
+		}
+
 		void ConnectSlot(int32 SlotIndex, const sockaddr_storage& From, socklen_t FromLen, const FString& Name, double Now)
 		{
 			FPaddleSlot& Slot = Slots[SlotIndex];
@@ -600,13 +608,7 @@ namespace Rally
 			SlotSession[SlotIndex].store(Slot.Session, std::memory_order_release);
 			SlotConnected[SlotIndex].store(true, std::memory_order_release);
 
-			FPaddleLinkEvent Event;
-			Event.Type = EPaddleLinkEventType::Connected;
-			Event.Slot = SlotIndex;
-			Event.Session = Slot.Session;
-			Event.Time = Now;
-			FMemory::Memcpy(Event.NameUtf8, Slot.NameUtf8, sizeof(Event.NameUtf8));
-			LinkEvents.Push(Event);
+			LinkEvents.Push(MakeLinkEvent(EPaddleLinkEventType::Connected, SlotIndex, Now));
 		}
 
 		void DisconnectSlot(int32 SlotIndex, double Now)
@@ -616,13 +618,7 @@ namespace Rally
 			{
 				return;
 			}
-			FPaddleLinkEvent Event;
-			Event.Type = EPaddleLinkEventType::Disconnected;
-			Event.Slot = SlotIndex;
-			Event.Session = Slot.Session;
-			Event.Time = Now;
-			FMemory::Memcpy(Event.NameUtf8, Slot.NameUtf8, sizeof(Event.NameUtf8));
-
+			const FPaddleLinkEvent Event = MakeLinkEvent(EPaddleLinkEventType::Disconnected, SlotIndex, Now);
 			if (bSplit.load() && Event.GetName().StartsWith(TEXT("Paddle-")))
 			{
 				PreviousAlias[SlotIndex] = Event.GetName();
@@ -711,8 +707,7 @@ namespace Rally
 				return;
 			}
 			PruneAttempts(Now);
-			const int32 Failures = CountAttempts(Endpoint.Address);
-			if (Failures >= MaxWrongCodes)
+			if (CountAttempts(Endpoint.Address) >= MaxWrongCodes)
 			{
 				SendRefused(From, FromLen, EPaddleRefusal::TooManyAttempts);
 				return;
@@ -1095,11 +1090,7 @@ namespace Rally
 
 	bool FPaddleHost::IsConnected(int32 Slot) const
 	{
-		if (Slot < 0 || Slot > 1)
-		{
-			return false;
-		}
-		return Impl->SlotConnected[Slot].load(std::memory_order_acquire);
+		return IsSlot(Slot) && Impl->SlotConnected[Slot].load(std::memory_order_acquire);
 	}
 
 	void FPaddleHost::KeepPlayerOrder(bool bSplit)
@@ -1109,11 +1100,7 @@ namespace Rally
 
 	uint32 FPaddleHost::GetSession(int32 Slot) const
 	{
-		if (Slot < 0 || Slot > 1)
-		{
-			return 0;
-		}
-		return Impl->SlotSession[Slot].load(std::memory_order_acquire);
+		return IsSlot(Slot) ? Impl->SlotSession[Slot].load(std::memory_order_acquire) : 0;
 	}
 
 	FString FPaddleHost::GetCode() const
@@ -1133,7 +1120,7 @@ namespace Rally
 
 	bool FPaddleHost::SendFeedback(int32 Slot, EPaddleFeedbackKind Kind, float Strength, float Sharpness)
 	{
-		if (Slot < 0 || Slot > 1 || !Impl->bRunning.load(std::memory_order_acquire) || !Impl->SlotConnected[Slot].load(std::memory_order_acquire))
+		if (!IsRunning() || !IsConnected(Slot))
 		{
 			return false;
 		}
@@ -1162,7 +1149,7 @@ namespace Rally
 
 	bool FPaddleHost::SetState(int32 Slot, EPaddleState State, uint8 OwnScore, uint8 OtherScore)
 	{
-		if (Slot < 0 || Slot > 1 || !Impl->bRunning.load(std::memory_order_acquire) || static_cast<uint8>(State) > static_cast<uint8>(EPaddleState::Result))
+		if (!IsRunning() || static_cast<uint8>(State) > static_cast<uint8>(EPaddleState::Result))
 		{
 			return false;
 		}
@@ -1179,28 +1166,12 @@ namespace Rally
 
 	bool FPaddleHost::DequeueMotion(int32 Slot, FPaddleMotionEvent& Out)
 	{
-		if (Slot < 0 || Slot > 1)
-		{
-			return false;
-		}
-		while (Impl->MotionQueues[Slot].Pop(Out))
-		{
-			if (Out.Session == GetSession(Slot)) return true;
-		}
-		return false;
+		return Impl->PopCurrent(Impl->MotionQueues, Slot, Out);
 	}
 
 	bool FPaddleHost::DequeueButton(int32 Slot, FPaddleButtonEvent& Out)
 	{
-		if (Slot < 0 || Slot > 1)
-		{
-			return false;
-		}
-		while (Impl->ButtonQueues[Slot].Pop(Out))
-		{
-			if (Out.Session == GetSession(Slot)) return true;
-		}
-		return false;
+		return Impl->PopCurrent(Impl->ButtonQueues, Slot, Out);
 	}
 
 	bool FPaddleHost::DequeueLinkEvent(FPaddleLinkEvent& Out)
