@@ -1,6 +1,5 @@
 #include "World/BodyPlay.h"
 
-#include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
 
 #define LOCTEXT_NAMESPACE "BodyPlay"
@@ -249,83 +248,67 @@ namespace Rally
 	void FBodyPlay::Say(FText& Title, FText& Detail) const
 	{
 		const bool bTwo = Track.NumPlayers() > 1;
+		const auto Tell = [&](const FText& What, const FText& Do) { Title = What; Detail = Do; };
 		switch (Now)
 		{
 		case EBodyState::Off:
-			Title = LOCTEXT("OffTitle", "Your steps can move your player");
-			Detail = LOCTEXT("OffDetail", "The camera watches you, and small steps are enough. The game still helps with the footwork.");
-			return;
+			return Tell(LOCTEXT("OffTitle", "Your steps can move your player"),
+				LOCTEXT("OffDetail", "The camera watches you, and small steps are enough. The game still helps with the footwork."));
 		case EBodyState::Unavailable:
-			Title = LOCTEXT("NoneTitle", "No camera in this run");
-			Detail = LOCTEXT("NoneDetail", "Footwork stays automatic.");
-			return;
+			return Tell(LOCTEXT("NoneTitle", "No camera in this run"),
+				LOCTEXT("NoneDetail", "Footwork stays automatic."));
 		case EBodyState::Asking:
-			Title = LOCTEXT("AskTitle", "Allow the camera");
-			Detail = LOCTEXT("AskDetail", "macOS is asking for your permission in another window.");
-			return;
+			return Tell(LOCTEXT("AskTitle", "Allow the camera"),
+				LOCTEXT("AskDetail", "macOS is asking for your permission in another window."));
 		case EBodyState::Denied:
-			Title = LOCTEXT("DeniedTitle", "Camera access is off");
-			Detail = LOCTEXT("DeniedDetail", "Open System Settings, Privacy & Security, Camera. Turn on this game, then start it again.");
-			return;
+			return Tell(LOCTEXT("DeniedTitle", "Camera access is off"),
+				LOCTEXT("DeniedDetail", "Open System Settings, Privacy & Security, Camera. Turn on this game, then start it again."));
 		case EBodyState::NoCamera:
-			Title = LOCTEXT("MissingTitle", "No camera found");
-			Detail = LOCTEXT("MissingDetail", "Connect one, or close another app that is using it.");
-			return;
+			return Tell(LOCTEXT("MissingTitle", "No camera found"),
+				LOCTEXT("MissingDetail", "Connect one, or close another app that is using it."));
 		case EBodyState::Starting:
-			Title = LOCTEXT("StartTitle", "Starting the camera");
-			Detail = LOCTEXT("StartDetail", "This takes a second or two.");
-			return;
+			return Tell(LOCTEXT("StartTitle", "Starting the camera"),
+				LOCTEXT("StartDetail", "This takes a second or two."));
 		case EBodyState::Stalled:
-			Title = LOCTEXT("StallTitle", "No picture");
-			Detail = LOCTEXT("StallDetail", "Check that the lid is open and nothing covers the camera.");
-			return;
+			return Tell(LOCTEXT("StallTitle", "No picture"),
+				LOCTEXT("StallDetail", "Check that the lid is open and nothing covers the camera."));
 		case EBodyState::Ready:
-			Title = LOCTEXT("ReadyTitle", "Ready");
-			Detail = LOCTEXT("ReadyDetail", "Go back to the middle. Your player goes with your steps now.");
-			return;
+			return Tell(LOCTEXT("ReadyTitle", "Ready"),
+				LOCTEXT("ReadyDetail", "Go back to the middle. Your player goes with your steps now."));
 		case EBodyState::View:
 			switch (Seen)
 			{
 			case EBodySight::Dark:
-				Title = LOCTEXT("DarkTitle", "Too dark");
-				Detail = LOCTEXT("DarkDetail", "Turn on a light in front of you, or face a window.");
-				return;
+				return Tell(LOCTEXT("DarkTitle", "Too dark"),
+					LOCTEXT("DarkDetail", "Turn on a light in front of you, or face a window."));
 			case EBodySight::Missing:
-				Title = LOCTEXT("OneTitle", "Only one of you is in view");
-				Detail = LOCTEXT("OneDetail", "Stand side by side with an arm’s length between you.");
-				return;
+				return Tell(LOCTEXT("OneTitle", "Only one of you is in view"),
+					LOCTEXT("OneDetail", "Stand side by side with an arm’s length between you."));
 			case EBodySight::Close:
-				Title = LOCTEXT("CloseTitle", "Too close");
-				Detail = LOCTEXT("CloseDetail", "Step back until your hips are in view, about 2 metres from the camera.");
-				return;
+				return Tell(LOCTEXT("CloseTitle", "Too close"),
+					LOCTEXT("CloseDetail", "Step back until your hips are in view, about 2 metres from the camera."));
 			case EBodySight::Far:
-				Title = LOCTEXT("FarTitle", "Too far away");
-				Detail = LOCTEXT("FarDetail", "Come closer. Between 2 and 3 metres works well.");
-				return;
+				return Tell(LOCTEXT("FarTitle", "Too far away"),
+					LOCTEXT("FarDetail", "Come closer. Between 2 and 3 metres works well."));
 			case EBodySight::Edge:
-				Title = LOCTEXT("EdgeTitle", "Near the edge");
-				Detail = LOCTEXT("EdgeDetail", "Move toward the middle of the picture, so there is room for a step on both sides.");
-				return;
+				return Tell(LOCTEXT("EdgeTitle", "Near the edge"),
+					LOCTEXT("EdgeDetail", "Move toward the middle of the picture, so there is room for a step on both sides."));
 			default:
-				Title = LOCTEXT("NobodyTitle", "Nobody in view");
-				Detail = LOCTEXT("NobodyDetail", "Stand in front of the camera with your head and hips in view, 2 to 3 metres away.");
-				return;
+				return Tell(LOCTEXT("NobodyTitle", "Nobody in view"),
+					LOCTEXT("NobodyDetail", "Stand in front of the camera with your head and hips in view, 2 to 3 metres away."));
 			}
 		case EBodyState::Checking:
 			switch (Track.Setup())
 			{
 			case EBodySetup::Right:
-				Title = LOCTEXT("RightTitle", "Step to your right");
-				Detail = bTwo ? LOCTEXT("RightTwo", "Both of you, one comfortable step into the gold. Then stay there.") : LOCTEXT("RightDetail", "One comfortable step into the gold. Then stay there.");
-				return;
+				return Tell(LOCTEXT("RightTitle", "Step to your right"),
+					bTwo ? LOCTEXT("RightTwo", "Both of you, one comfortable step into the gold. Then stay there.") : LOCTEXT("RightDetail", "One comfortable step into the gold. Then stay there."));
 			case EBodySetup::Left:
-				Title = LOCTEXT("LeftTitle", "Now to your left");
-				Detail = bTwo ? LOCTEXT("LeftTwo", "Both of you, past the middle and into the gold on the other side. Then stay there.") : LOCTEXT("LeftDetail", "Past the middle and into the gold on the other side. Then stay there.");
-				return;
+				return Tell(LOCTEXT("LeftTitle", "Now to your left"),
+					bTwo ? LOCTEXT("LeftTwo", "Both of you, past the middle and into the gold on the other side. Then stay there.") : LOCTEXT("LeftDetail", "Past the middle and into the gold on the other side. Then stay there."));
 			default:
-				Title = LOCTEXT("StandTitle", "Stand in the middle");
-				Detail = bTwo ? LOCTEXT("StandTwo", "Side by side, Noa on the left and Teo on the right. Stand still for a moment.") : LOCTEXT("StandDetail", "Where you want to play, with room for a step on both sides. Stand still for a moment.");
-				return;
+				return Tell(LOCTEXT("StandTitle", "Stand in the middle"),
+					bTwo ? LOCTEXT("StandTwo", "Side by side, Noa on the left and Teo on the right. Stand still for a moment.") : LOCTEXT("StandDetail", "Where you want to play, with room for a step on both sides. Stand still for a moment."));
 			}
 		}
 	}

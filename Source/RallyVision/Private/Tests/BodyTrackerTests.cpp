@@ -47,6 +47,8 @@ namespace
 		}
 
 		void Run(double Seconds) { for (const double End = Now + Seconds; Now < End;) Tick(); }
+		/** Fourteen seconds between rallies. */
+		void Rest() { for (int32 I = 0; I < 240 * 14; ++I) { Tick(); Tracker.Rest(0, 1. / 240.); } }
 
 		/** Stands still, steps right, stops at the middle on the way back, and steps left. */
 		bool Check(FAutomationTestBase& Test)
@@ -315,9 +317,7 @@ bool FBodySeatsTest::RunTest(const FString&)
 
 		// Player one walks behind player two and out on the other side, hidden on the way.
 		Start = S.Now;
-		FScriptedBody Hidden;
-		TArray<FScriptedBody> Both = S.People;
-		S.People = { Both[0], Both[1] };
+		const TArray<FScriptedBody> Both = S.People;
 		S.Move = [&](double Now, TArray<FScriptedBody>& People)
 		{
 			FScriptedBody Walker = Both[1];
@@ -445,7 +445,7 @@ bool FBodySightTest::RunTest(const FString&)
 		Side.People[0].Side = -.42;
 		Side.Run(1.);
 		Side.Tracker.Recentre(0);
-		for (int32 I = 0; I < 240 * 14; ++I) { Side.Tick(); Side.Tracker.Rest(0, 1. / 240.); }
+		Side.Rest();
 		TestTrue(TEXT("The left stays the left"), Side.Read[0].Side < -.4);
 		Side.People[0].Side = .42;
 		Side.Run(1.);
@@ -459,7 +459,7 @@ bool FBodySightTest::RunTest(const FString&)
 	S.People[0].Side = .2;
 	S.Run(1.);
 	TestTrue(TEXT("Off to the side"), S.Read[0].Side > .3);
-	for (int32 I = 0; I < 240 * 14; ++I) { S.Tick(); S.Tracker.Rest(0, 1. / 240.); }
+	S.Rest();
 	TestTrue(TEXT("Settled there"), FMath::Abs(S.Read[0].Side) < .05);
 	S.People[0].Side = -.2;
 	S.Run(1.);
