@@ -92,7 +92,7 @@ So Vision does recognise the stylised characters. Side to side is good enough to
 | Stepping the wrong way | 95.3%, 62% | 93.6%, 41% |
 | Standing back | 95.6%, 66% | 94.1%, 44% |
 
-These were taken just before steps were made to count from a smaller movement. The shorter comparison in the test run was repeated after it. The camera decides no points. What a right step changes is on wide balls: the feet are in place 230 ms before the hit, against 185 ms when standing still and 167 ms with the camera off.
+These were taken just before steps were made to count from a smaller movement. The shorter comparison in the test run was repeated after it. The camera decides no points. What a right step changes is on wide balls: the feet are in place 181 ms before the hit, against 153 ms when standing still and 133 ms with the camera off.
 
 ## Limits
 

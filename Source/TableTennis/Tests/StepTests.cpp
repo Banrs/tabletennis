@@ -225,9 +225,7 @@ namespace
 	{
 		FAnswer A;
 		if (Ball.Velocity.IsZero()) return A;
-		FMatchTuning Rules;
-		Rules.BallTimeScale = Pace;
-		FMatch Game(5, false, Rules);
+		FMatch Game(5, false);
 		// Two people, both tracked, so either end gets the same.
 		FRoom Room, Other;
 		Room.Feet = Feet;
@@ -248,6 +246,9 @@ namespace
 			Game.Tick(Input[0], Input[1]);
 		}
 		Game.TakeEvents();
+		// A ball between points runs in real time. Go back to the pace of play, as a serve does.
+		Game.Phase = EPhase::Serve;
+		Game.SetBallSpeed(Pace);
 		const double Dir = FMatch::Direction(Me);
 		const FVector Frame(Dir, Dir, 1.);
 		Game.Phase = EPhase::Rally;
@@ -259,7 +260,7 @@ namespace
 		Body.Destination = Body.Plant = Body.Position;
 		Body.Velocity = FVector2D::ZeroVector;
 		Game.Ball = { Ball.Position * Frame, Ball.Velocity * Frame, Ball.Spin * FVector(Dir, Dir, 1.) };
-		Body.Plan = ForecastReturn(Game.Ball, Dir, false, false, Rules.TimingWindow, Game.BallSeconds(FMatch::TickSeconds));
+		Body.Plan = ForecastReturn(Game.Ball, Dir, false, false, FMatchTuning().TimingWindow, Game.BallSeconds(FMatch::TickSeconds));
 		A.bValid = Body.Plan.bValid;
 		FStepPerson Person(9, Me);
 		Person.TimingError = 0.;
